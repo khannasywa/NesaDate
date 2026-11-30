@@ -1,11 +1,26 @@
 part of 'main.dart';
 
+// ======================================================
+// STORY HELPER
+// ======================================================
+
+// URUTAN STORY
+const List<String> storyNames = [
+  'Naila',
+  'Raisa',
+  'Aurel',
+  'Naura',
+  'Diva',
+  'Azka',
+  'Bunga',
+];
+
 // JUMLAH STORY SETIAP USER
 int storyCountFor(String name) {
   switch (name.toLowerCase()) {
     case 'naila':
       return 3;
-    case 'raisha':
+    case 'raisa':
       return 1;
     case 'aurel':
       return 2;
@@ -18,16 +33,24 @@ int storyCountFor(String name) {
     case 'bunga':
       return 1;
     default:
-      return 1;
+      return 0;
   }
 }
-// ======================================================
-// STORY IMAGE ASSET
-// ======================================================
 
-String storyAssetFor(String name) {
-  return 'assets/images/stories/${name.toLowerCase()}.jpg';
+// LOKASI FOTO STORY
+String storyAssetFor(String name, int page) {
+  final username = name.toLowerCase();
+
+  if (page == 1) {
+    return 'assets/images/stories/$username.jpg';
+  }
+
+  return 'assets/images/stories/${username}_$page.jpg';
 }
+
+// ======================================================
+// CHAT CONTENT
+// ======================================================
 
 class ChatContent extends StatefulWidget {
   const ChatContent({super.key});
@@ -38,6 +61,9 @@ class ChatContent extends StatefulWidget {
 
 class _ChatContentState extends State<ChatContent> {
   String selectedFilter = 'All';
+  String searchQuery = '';
+
+  final TextEditingController searchController = TextEditingController();
 
   final Set<String> viewedStories = {};
 
@@ -46,17 +72,10 @@ class _ChatContentState extends State<ChatContent> {
       name: 'Naila',
       message: 'Jurusan apaa?',
       unread: 2,
-      online: true,
       favorite: true,
     ),
-    _ChatData(
-      name: 'Raisha',
-      message: 'Hehe',
-      unread: 7,
-      online: true,
-      favorite: true,
-    ),
-    _ChatData(name: 'Azka', message: 'Ayoo main', unread: 4, online: true),
+    _ChatData(name: 'Raisa', message: 'Hehe', unread: 7, favorite: true),
+    _ChatData(name: 'Azka', message: 'Ayoo main', unread: 4),
     _ChatData(
       name: 'SRE Unesa',
       message: 'Bima: Info WFC dongg',
@@ -89,27 +108,66 @@ class _ChatContentState extends State<ChatContent> {
     _ChatData(name: 'Laura', message: 'Aku asli Surabayaaa', unread: 1),
   ];
 
+  // FILTER CHAT DAN PENCARIAN
   List<_ChatData> get filteredChats {
+    List<_ChatData> result = chats;
+
     if (selectedFilter == 'Group') {
-      return chats.where((chat) => chat.group).toList();
+      result = result.where((chat) => chat.group).toList();
+    } else if (selectedFilter == 'Favorite') {
+      result = result.where((chat) => chat.favorite).toList();
     }
 
-    if (selectedFilter == 'Favorite') {
-      return chats.where((chat) => chat.favorite).toList();
+    if (searchQuery.isNotEmpty) {
+      result = result.where((chat) {
+        return chat.name.toLowerCase().contains(searchQuery.toLowerCase());
+      }).toList();
     }
 
-    return chats;
+    return result;
   }
 
+  // TOTAL UNREAD
+  int get totalUnread {
+    return filteredChats.fold<int>(0, (sum, chat) => sum + chat.unread);
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  // ======================================================
+  // MEMBUKA STORY
+  // ======================================================
+
   void _openStory(String name) {
-    setState(() {
-      viewedStories.add(name);
-    });
+    final index = storyNames.indexOf(name);
+
+    if (index == -1) return;
 
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => _StoryViewer(name: name)),
+      MaterialPageRoute(
+        builder: (_) => _StoryViewer(
+          storyNames: storyNames,
+          initialUserIndex: index,
+          onViewed: (viewedName) {
+            if (!mounted) return;
+
+            setState(() {
+              viewedStories.add(viewedName);
+            });
+          },
+        ),
+      ),
     );
+  }
+
+  // MEMBUKA CHAT
+  void _openChat(String name) {
+    go(context, ChatRoomScreen(name: name));
   }
 
   @override
@@ -119,46 +177,96 @@ class _ChatContentState extends State<ChatContent> {
       child: Column(
         children: [
           _buildHeader(),
+
           Expanded(
             child: Container(
               width: double.infinity,
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 23),
+
+                  _buildSearchBar(),
+
+                  const SizedBox(height: 19),
+
                   _buildFilter(),
-                  const SizedBox(height: 20),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      'Messages',
-                      style: TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
-                      ),
+
+                  const SizedBox(height: 23),
+
+                  // MESSAGES TITLE
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 23),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'Messages',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+
+                        const SizedBox(width: 9),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEAF3FC),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${filteredChats.length}',
+                            style: const TextStyle(
+                              color: AppColors.navy,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+
+                        const Spacer(),
+
+                        Text(
+                          '$totalUnread unread',
+                          style: const TextStyle(
+                            color: Color(0xFF9AA9B8),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 130),
-                      itemCount: filteredChats.length,
-                      itemBuilder: (context, index) {
-                        final chat = filteredChats[index];
 
-                        return _ChatListTile(
-                          chat: chat,
-                          onTap: () {
-                            go(context, ChatRoomScreen(name: chat.name));
-                          },
-                        );
-                      },
-                    ),
+                  const SizedBox(height: 12),
+
+                  // CHAT LIST
+                  Expanded(
+                    child: filteredChats.isEmpty
+                        ? _buildEmptyState()
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 130),
+                            itemCount: filteredChats.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 5),
+                            itemBuilder: (context, index) {
+                              final chat = filteredChats[index];
+
+                              return _ChatListTile(
+                                chat: chat,
+                                onTap: () => _openChat(chat.name),
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
@@ -170,55 +278,105 @@ class _ChatContentState extends State<ChatContent> {
   }
 
   // ======================================================
-  // HEADER + STORY
+  // HEADER STORY
   // ======================================================
 
   Widget _buildHeader() {
-    const storyNames = [
-      'Naila',
-      'Raisha',
-      'Aurel',
-      'Naura',
-      'Diva',
-      'Azka',
-      'Bunga',
-    ];
-
     return Container(
       width: double.infinity,
-      height: 140,
+      height: 174,
       color: AppColors.chatBg,
       child: Column(
         children: [
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
+
           const Text(
-            'Chat',
+            'Messages',
             style: TextStyle(
               color: AppColors.navy,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
+              fontSize: 27,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.7,
             ),
           ),
-          const SizedBox(height: 8),
+
+          const SizedBox(height: 12),
+
           SizedBox(
-            height: 80,
+            height: 103,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 22),
               itemCount: storyNames.length,
               itemBuilder: (context, index) {
                 final name = storyNames[index];
 
-                return _StoryAvatar(
-                  name: name,
-                  viewed: viewedStories.contains(name),
-                  online: name == 'Naila',
-                  onTap: () => _openStory(name),
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: _StoryAvatar(
+                    name: name,
+                    viewed: viewedStories.contains(name),
+                    onTap: () => _openStory(name),
+                  ),
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ======================================================
+  // SEARCH BAR
+  // ======================================================
+
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: Container(
+        height: 47,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3F7FC),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: const Color(0xFFE7EEF6)),
+        ),
+        child: TextField(
+          controller: searchController,
+          onChanged: (value) {
+            setState(() {
+              searchQuery = value;
+            });
+          },
+          style: const TextStyle(color: AppColors.navy, fontSize: 12),
+          decoration: InputDecoration(
+            hintText: 'Search conversations...',
+            hintStyle: const TextStyle(color: Color(0xFFA5B2C1), fontSize: 12),
+            prefixIcon: const Icon(
+              Icons.search_rounded,
+              color: AppColors.navy,
+              size: 21,
+            ),
+            suffixIcon: searchQuery.isNotEmpty
+                ? IconButton(
+                    onPressed: () {
+                      searchController.clear();
+
+                      setState(() {
+                        searchQuery = '';
+                      });
+                    },
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: AppColors.navy,
+                    ),
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
       ),
     );
   }
@@ -231,19 +389,14 @@ class _ChatContentState extends State<ChatContent> {
     const filters = ['All', 'Group', 'Favorite'];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Container(
-        height: 43,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: const Color(0xFFD9D9D9),
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: Row(
-          children: filters.map((filter) {
-            final selected = selectedFilter == filter;
+      padding: const EdgeInsets.symmetric(horizontal: 22),
+      child: Row(
+        children: filters.map((filter) {
+          final selected = selectedFilter == filter;
 
-            return Expanded(
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: GestureDetector(
                 onTap: () {
                   setState(() {
@@ -251,26 +404,94 @@ class _ChatContentState extends State<ChatContent> {
                   });
                 },
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
+                  duration: const Duration(milliseconds: 200),
+                  height: 39,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: selected ? Colors.white : Colors.transparent,
-                    borderRadius: BorderRadius.circular(25),
+                    color: selected ? AppColors.navy : const Color(0xFFF1F5FA),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Text(
-                    filter,
-                    style: TextStyle(
-                      color: selected
-                          ? AppColors.navy
-                          : const Color(0xFF555555),
-                      fontSize: 16,
-                      fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (filter == 'Group')
+                        Icon(
+                          Icons.groups_rounded,
+                          size: 15,
+                          color: selected ? Colors.white : AppColors.navy,
+                        ),
+
+                      if (filter == 'Favorite')
+                        Icon(
+                          Icons.favorite_rounded,
+                          size: 13,
+                          color: selected ? Colors.white : AppColors.navy,
+                        ),
+
+                      if (filter != 'All') const SizedBox(width: 5),
+
+                      Text(
+                        filter,
+                        style: TextStyle(
+                          color: selected ? Colors.white : AppColors.navy,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            );
-          }).toList(),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  // ======================================================
+  // EMPTY STATE
+  // ======================================================
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 50),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 75,
+              height: 75,
+              decoration: const BoxDecoration(
+                color: Color(0xFFEAF3FC),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline_rounded,
+                color: AppColors.navy,
+                size: 34,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            const Text(
+              'No conversations found',
+              style: TextStyle(
+                color: AppColors.navy,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+
+            const SizedBox(height: 5),
+
+            const Text(
+              'Try searching with another name',
+              style: TextStyle(color: Color(0xFF9AA9B8), fontSize: 11),
+            ),
+          ],
         ),
       ),
     );
@@ -285,7 +506,6 @@ class _ChatData {
   final String name;
   final String message;
   final int unread;
-  final bool online;
   final bool group;
   final bool favorite;
 
@@ -293,7 +513,6 @@ class _ChatData {
     required this.name,
     required this.message,
     required this.unread,
-    this.online = false,
     this.group = false,
     this.favorite = false,
   });
@@ -301,6 +520,7 @@ class _ChatData {
 
 // ======================================================
 // STORY AVATAR
+// FOTO PROFIL
 // ======================================================
 
 class _StoryAvatar extends StatelessWidget {
@@ -321,77 +541,63 @@ class _StoryAvatar extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 82,
-        height: 78,
-        child: Stack(
-          clipBehavior: Clip.none,
+        width: 78,
+        height: 88,
+        child: Column(
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: viewed
-                    ? null
-                    : const LinearGradient(
-                        colors: [
-                          Color(0xFF53A3FF),
-                          Color(0xFF003770),
-                          Color(0xFF91C3FD),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                color: viewed ? AppColors.lightGrey : null,
-              ),
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                child: ClipOval(
-                  // FOTO STORIES, BUKAN FOTO PROFIL
-                  child: Image.asset(
-                    storyAssetFor(name),
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) {
-                      return const ColoredBox(
-                        color: Color(0xFFEAF3FC),
-                        child: Icon(
-                          Icons.image_not_supported_rounded,
-                          color: AppColors.navy,
-                          size: 30,
-                        ),
-                      );
-                    },
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: viewed
+                        ? null
+                        : const LinearGradient(
+                            colors: [
+                              Color(0xFF53A3FF),
+                              Color(0xFF003770),
+                              Color(0xFF91C3FD),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                    color: viewed ? AppColors.lightGrey : null,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(child: ProfilePhoto(size: 64, name: name)),
                   ),
                 ),
-              ),
+
+                if (online)
+                  Positioned(
+                    right: -1,
+                    bottom: 1,
+                    child: Container(
+                      width: 15,
+                      height: 15,
+                      decoration: BoxDecoration(
+                        color: AppColors.online,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.chatBg, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
             ),
 
-            if (online)
-              Positioned(
-                right: 5,
-                bottom: 2,
-                child: Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: AppColors.online,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.chatBg, width: 2),
-                  ),
-                ),
-              ),
+            const SizedBox(height: 3),
 
-            Positioned(
-              left: 0,
-              right: 10,
-              bottom: -1,
+            SizedBox(
+              width: 78,
               child: Text(
                 name,
                 maxLines: 1,
@@ -399,7 +605,7 @@ class _StoryAvatar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.navy,
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -412,29 +618,20 @@ class _StoryAvatar extends StatelessWidget {
 }
 
 // ======================================================
-// STORY DATA
-// ======================================================
-
-class _StoryData {
-  final String caption;
-  final IconData icon;
-  final List<Color> colors;
-
-  const _StoryData({
-    required this.caption,
-    required this.icon,
-    required this.colors,
-  });
-}
-
-// ======================================================
 // FULLSCREEN STORY VIEWER
+// INSTAGRAM STYLE - MULTI USER
 // ======================================================
 
 class _StoryViewer extends StatefulWidget {
-  final String name;
+  final List<String> storyNames;
+  final int initialUserIndex;
+  final Function(String) onViewed;
 
-  const _StoryViewer({required this.name});
+  const _StoryViewer({
+    required this.storyNames,
+    required this.initialUserIndex,
+    required this.onViewed,
+  });
 
   @override
   State<_StoryViewer> createState() => _StoryViewerState();
@@ -444,55 +641,18 @@ class _StoryViewerState extends State<_StoryViewer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
-  int currentIndex = 0;
+  late int currentUserIndex;
+  int currentStoryIndex = 0;
 
-  late final List<_StoryData> stories = List.generate(
-  storyCountFor(widget.name),
-  (index) {
-    const storyList = [
-      _StoryData(
-        number: '1',
-        caption: 'Enjoying my day! ☀️',
-        icon: Icons.wb_sunny_rounded,
-        colors: [Color(0xFF91C3FD), Color(0xFFCEE4FF)],
-      ),
-      _StoryData(
-        number: '2',
-        caption: 'Another beautiful moment ✨',
-        icon: Icons.auto_awesome_rounded,
-        colors: [Color(0xFFB7D9F8), Color(0xFFE5F2FF)],
-      ),
-      _StoryData(
-        number: '3',
-        caption: 'See you around campus! 💙',
-        icon: Icons.school_rounded,
-        colors: [Color(0xFF7CB5EC), Color(0xFFD7EAFE)],
-      ),
-    ];
+  String get currentName => widget.storyNames[currentUserIndex];
 
-    return storyList[index];
-  },
-);
-    _StoryData(
-      caption: 'Enjoying my day! ☀️',
-      icon: Icons.wb_sunny_rounded,
-      colors: [Color(0xFF91C3FD), Color(0xFFCEE4FF)],
-    ),
-    _StoryData(
-      caption: 'Another beautiful moment ✨',
-      icon: Icons.auto_awesome_rounded,
-      colors: [Color(0xFFB7D9F8), Color(0xFFE5F2FF)],
-    ),
-    _StoryData(
-      caption: 'See you around campus! 💙',
-      icon: Icons.school_rounded,
-      colors: [Color(0xFF7CB5EC), Color(0xFFD7EAFE)],
-    ),
-  ];
+  int get totalStories => storyCountFor(currentName);
 
   @override
   void initState() {
     super.initState();
+
+    currentUserIndex = widget.initialUserIndex;
 
     _controller = AnimationController(
       vsync: this,
@@ -505,34 +665,101 @@ class _StoryViewerState extends State<_StoryViewer>
       }
     });
 
+    // TUNDA UPDATE STATUS VIEWED SAMPAI BUILD SELESAI
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      widget.onViewed(currentName);
+    });
+
     _controller.forward();
   }
+
+  // ======================================================
+  // NEXT STORY
+  // ======================================================
 
   void _nextStory() {
     if (!mounted) return;
 
-    if (currentIndex < stories.length - 1) {
+    // SLIDE BERIKUTNYA DARI USER YANG SAMA
+    if (currentStoryIndex < totalStories - 1) {
       setState(() {
-        currentIndex++;
+        currentStoryIndex++;
       });
 
       _controller.forward(from: 0);
-    } else {
-      Navigator.pop(context);
+      return;
     }
+
+    // JIKA SLIDE HABIS, PINDAH KE USER BERIKUTNYA
+    if (currentUserIndex < widget.storyNames.length - 1) {
+      setState(() {
+        currentUserIndex++;
+        currentStoryIndex = 0;
+      });
+
+      widget.onViewed(currentName);
+
+      _controller.forward(from: 0);
+      return;
+    }
+
+    // SEMUA STORY SUDAH SELESAI
+    Navigator.pop(context);
   }
+
+  // ======================================================
+  // PREVIOUS STORY
+  // ======================================================
 
   void _previousStory() {
     if (!mounted) return;
 
-    if (currentIndex > 0) {
+    // KEMBALI KE SLIDE SEBELUMNYA
+    if (currentStoryIndex > 0) {
       setState(() {
-        currentIndex--;
+        currentStoryIndex--;
       });
 
       _controller.forward(from: 0);
-    } else {
+      return;
+    }
+
+    // JIKA DI SLIDE PERTAMA, KEMBALI KE USER SEBELUMNYA
+    if (currentUserIndex > 0) {
+      setState(() {
+        currentUserIndex--;
+        currentStoryIndex = totalStories - 1;
+      });
+
+      widget.onViewed(currentName);
+
       _controller.forward(from: 0);
+      return;
+    }
+
+    // JIKA SUDAH USER PERTAMA
+    _controller.forward(from: 0);
+  }
+
+  // ======================================================
+  // PAUSE STORY
+  // ======================================================
+
+  void _pauseStory() {
+    if (_controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  // ======================================================
+  // RESUME STORY
+  // ======================================================
+
+  void _resumeStory() {
+    if (mounted && !_controller.isAnimating) {
+      _controller.forward();
     }
   }
 
@@ -544,33 +771,16 @@ class _StoryViewerState extends State<_StoryViewer>
 
   @override
   Widget build(BuildContext context) {
-    final story = stories[currentIndex];
-
     return Scaffold(
       backgroundColor: Colors.black,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (details) {
-          final width = MediaQuery.of(context).size.width;
-
-          if (details.localPosition.dx > width / 2) {
-            _nextStory();
-          } else {
-            _previousStory();
-          }
-        },
-        onLongPressStart: (_) {
-          _controller.stop();
-        },
-        onLongPressEnd: (_) {
-          _controller.forward();
-        },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // BACKGROUND FOTO STORIES, BUKAN PROFILE PHOTO
-            Image.asset(
-              storyAssetFor(widget.name),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // FOTO STORY
+          Positioned.fill(
+            child: Image.asset(
+              storyAssetFor(currentName, currentStoryIndex + 1),
+              key: ValueKey('${currentName}_$currentStoryIndex'),
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) {
                 return const ColoredBox(
@@ -585,216 +795,213 @@ class _StoryViewerState extends State<_StoryViewer>
                 );
               },
             ),
+          ),
 
-            // OVERLAY
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.55),
-                    Colors.transparent,
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.55),
-                  ],
-                  stops: const [0, 0.25, 0.65, 1],
+          // OVERLAY
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.35),
+                      Colors.transparent,
+                      Colors.transparent,
+                    ],
+                    stops: const [0, 0.22, 1],
+                  ),
                 ),
               ),
             ),
+          ),
 
-            // CONTENT
-            SafeArea(
-              child: Column(
-                children: [
-                  const SizedBox(height: 8),
+          // STORY CONTROLS
+          SafeArea(
+            child: Column(
+              children: [
+                const SizedBox(height: 9),
 
-                  // PROGRESS BAR
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      children: List.generate(stories.length, (index) {
-                        return Expanded(
-                          child: Container(
-                            height: 3,
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: AnimatedBuilder(
-                              animation: _controller,
-                              builder: (context, child) {
-                                double progress = 0;
+                // PROGRESS BAR
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: List.generate(totalStories, (index) {
+                      return Expanded(
+                        child: Container(
+                          height: 3,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, child) {
+                              double progress = 0;
 
-                                if (index < currentIndex) {
-                                  progress = 1;
-                                } else if (index == currentIndex) {
-                                  progress = _controller.value;
-                                }
+                              if (index < currentStoryIndex) {
+                                progress = 1;
+                              } else if (index == currentStoryIndex) {
+                                progress = _controller.value;
+                              }
 
-                                return Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FractionallySizedBox(
-                                    widthFactor: progress,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: FractionallySizedBox(
+                                  widthFactor: progress,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(5),
                                     ),
                                   ),
-                                );
-                              },
-                            ),
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  // USER INFORMATION
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 15),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 39,
-                          height: 39,
-                          padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: ClipOval(
-                            // FOTO PROFIL TETAP DI SINI
-                            child: ProfilePhoto(size: 35, name: widget.name),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
                                 ),
-                              ),
-                              const Text(
-                                '5 minutes ago',
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
+                              );
+                            },
                           ),
                         ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.white,
-                            size: 27,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    }),
                   ),
+                ),
 
-                  const Spacer(),
+                const SizedBox(height: 13),
 
-                  // STORY CAPTION
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 25),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 90,
-                          height: 90,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: story.colors,
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            story.icon,
-                            size: 42,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        Text(
-                          story.caption,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            shadows: [
-                              Shadow(color: Colors.black38, blurRadius: 8),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const Spacer(),
-
-                  // REPLY BAR
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(15, 10, 15, 18),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 45,
-                            padding: const EdgeInsets.symmetric(horizontal: 17),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(30),
-                              border: Border.all(color: Colors.white70),
-                            ),
-                            alignment: Alignment.centerLeft,
-                            child: const Text(
-                              'Reply to story...',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Icon(
-                          Icons.favorite_border_rounded,
+                // USER PROFILE HEADER
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 39,
+                        height: 39,
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
                           color: Colors.white,
-                          size: 28,
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(width: 12),
-                        const Icon(
-                          Icons.send_rounded,
+                        child: ClipOval(
+                          child: ProfilePhoto(size: 35, name: currentName),
+                        ),
+                      ),
+
+                      const SizedBox(width: 10),
+
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              currentName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+
+                            const Text(
+                              '5 minutes ago',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(
+                          Icons.close_rounded,
                           color: Colors.white,
                           size: 25,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+
+                const Spacer(),
+
+                // REPLY BAR
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(15, 10, 15, 18),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          height: 45,
+                          padding: const EdgeInsets.symmetric(horizontal: 17),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(color: Colors.white70),
+                          ),
+                          alignment: Alignment.centerLeft,
+                          child: const Text(
+                            'Reply to story...',
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      const Icon(
+                        Icons.favorite_border_rounded,
+                        color: Colors.white,
+                        size: 27,
+                      ),
+
+                      const SizedBox(width: 12),
+
+                      const Icon(
+                        Icons.send_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          // AREA KLIK KIRI DAN KANAN
+          Positioned.fill(
+            top: 65,
+            bottom: 75,
+            child: Row(
+              children: [
+                // KLIK KIRI
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _previousStory,
+                    onLongPressStart: (_) => _pauseStory(),
+                    onLongPressEnd: (_) => _resumeStory(),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+
+                // KLIK KANAN
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: _nextStory,
+                    onLongPressStart: (_) => _pauseStory(),
+                    onLongPressEnd: (_) => _resumeStory(),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -812,78 +1019,124 @@ class _ChatListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: SizedBox(
-        height: 82,
-        child: Row(
-          children: [
-            _buildAvatar(),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    chat.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF171717),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+    final hasUnread = chat.unread > 0;
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(17),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Row(
+            children: [
+              _buildAvatar(),
+
+              const SizedBox(width: 13),
+
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            chat.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.navy,
+                              fontSize: 13,
+                              fontWeight: hasUnread
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+
+                        if (chat.favorite) ...[
+                          const SizedBox(width: 5),
+
+                          const Icon(
+                            Icons.favorite_rounded,
+                            color: Color(0xFF75A9E5),
+                            size: 12,
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    chat.message,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFB9B9B9),
-                      fontSize: 10.5,
+
+                    const SizedBox(height: 6),
+
+                    Text(
+                      chat.message,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: hasUnread
+                            ? const Color(0xFF647A91)
+                            : const Color(0xFFA5B2C1),
+                        fontSize: 11,
+                        fontWeight: hasUnread
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: AppColors.blue,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '${chat.unread}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-          ],
+
+              const SizedBox(width: 8),
+
+              if (hasUnread)
+                Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 23,
+                    minHeight: 23,
+                  ),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.blue,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${chat.unread}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFFB8C8D9),
+                  size: 19,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  // AVATAR CHAT
   Widget _buildAvatar() {
     if (chat.group) {
       final asset = orgAssetFor(chat.name);
 
       return Container(
-        width: 56,
-        height: 56,
+        width: 53,
+        height: 53,
+        padding: const EdgeInsets.all(2),
         decoration: const BoxDecoration(
-          shape: BoxShape.circle,
           color: Color(0xFFEAF3FC),
+          shape: BoxShape.circle,
         ),
         child: ClipOval(
           child: asset != null
@@ -894,33 +1147,19 @@ class _ChatListTile extends StatelessWidget {
                     return const Icon(
                       Icons.groups_rounded,
                       color: AppColors.navy,
+                      size: 25,
                     );
                   },
                 )
-              : const Icon(Icons.groups_rounded, color: AppColors.navy),
+              : const Icon(
+                  Icons.groups_rounded,
+                  color: AppColors.navy,
+                  size: 25,
+                ),
         ),
       );
     }
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        ProfilePhoto(size: 56, name: chat.name),
-        if (chat.online)
-          Positioned(
-            right: -1,
-            bottom: 0,
-            child: Container(
-              width: 13,
-              height: 13,
-              decoration: BoxDecoration(
-                color: AppColors.online,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
-              ),
-            ),
-          ),
-      ],
-    );
+    return ProfilePhoto(size: 53, name: chat.name);
   }
 }

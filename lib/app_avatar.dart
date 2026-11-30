@@ -20,8 +20,9 @@ class ProfilePhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette =
         _avatarPalettes[name.hashCode.abs() % _avatarPalettes.length];
-    final source =
-        (asset == null || asset!.isEmpty) ? assetForName(name) : asset;
+    final source = (asset == null || asset!.isEmpty)
+        ? assetForName(name)
+        : asset;
     final content = source == null || source.isEmpty
         ? Container(
             decoration: BoxDecoration(
@@ -84,8 +85,9 @@ class PhotoCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette =
         _avatarPalettes[name.hashCode.abs() % _avatarPalettes.length];
-    final source =
-        (asset == null || asset!.isEmpty) ? assetForName(name) : asset;
+    final source = (asset == null || asset!.isEmpty)
+        ? assetForName(name)
+        : asset;
     return ClipRRect(
       borderRadius: radius,
       child: source == null || source.isEmpty
@@ -113,15 +115,22 @@ class PhotoCover extends StatelessWidget {
 /// Foto asli yang diekstrak dari referensi desain.
 const _peopleAssets = <String, String>{
   'nathan': 'assets/images/people/nathan.png',
-  'nabila': 'assets/images/people/nabila.png',
-  'juliana': 'assets/images/people/juliana.png',
+  'nabila': 'assets/images/people/nabila.jpg',
+  'juliana': 'assets/images/people/juliana.jpg',
+  'aurel': 'assets/images/people/aurel.jpg',
+  'zahra': 'assets/images/people/zahra.jpg',
+  'keisha': 'assets/images/people/keisha.jpg',
+  'putri': 'assets/images/people/putri.jpg',
+  'alika': 'assets/images/people/alika.jpg',
+  'citra': 'assets/images/people/citra.jpg',
+  'safira': 'assets/images/people/safira.jpg',
+  'nadine': 'assets/images/people/nadine.jpg',
   'hanni': 'assets/images/people/hanni.png',
   'bunga': 'assets/images/people/bunga.png',
   'anna': 'assets/images/people/anna.png',
   'naila': 'assets/images/people/naila.png',
-  'raisha': 'assets/images/people/raisha.png',
+  'raisa': 'assets/images/people/raisa.png',
   'azka': 'assets/images/people/azka.png',
-  'aurel': 'assets/images/people/aurel.png',
   'naura': 'assets/images/people/naura.png',
   'diva': 'assets/images/people/diva.png',
   'nala': 'assets/images/people/nala.png',
@@ -132,9 +141,7 @@ const _peopleAssets = <String, String>{
   'cika': 'assets/images/people/cika.png',
   'lisa': 'assets/images/people/lisa.png',
   'intan': 'assets/images/people/intan.png',
-  'putri': 'assets/images/people/putri.png',
   'yuna': 'assets/images/people/yuna.png',
-  'zahra': 'assets/images/people/zahra.png',
   'naomi': 'assets/images/people/naomi.png',
   'luna': 'assets/images/people/luna.png',
   'reva': 'assets/images/people/reva.png',

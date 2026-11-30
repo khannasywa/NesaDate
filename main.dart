@@ -1468,7 +1468,7 @@ class _ChatContentState extends State<ChatContent> {
 
   final chats = const [
     ('Naila', 'Jurusan apaa?', 2),
-    ('Raisha', 'Hehe', 7),
+    ('Raisa', 'Hehe', 7),
     ('Azka', 'Ayoo main', 4),
     ('SRE Unesa', 'Bima: Info WFC dongg', 9),
     ('STOPIA', 'Lia: Kumpul di Gazebo Teknik yaa!', 9),

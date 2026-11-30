@@ -12,8 +12,14 @@ class _DiscoverContentState extends State<DiscoverContent> {
     ('Nabila, 21', 'Cimahi, Jawa Barat', 'UNESA Kampus 1 Ketintang'),
     ('Juliana, 20', 'Bandung, Jawa Barat', 'UNESA Kampus 2 Lidah Wetan'),
     ('Aurel, 19', 'Surabaya, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
+    ('Keisha, 20', 'Malang, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
+    ('Anindya, 21', 'Sidoarjo, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
+    ('Celine, 19', 'Gresik, Jawa Timur', 'UNESA Kampus 3 Moestopo'),
+    ('Safira, 20', 'Yogyakarta, DI Yogyakarta', 'UNESA Kampus 2 Lidah Wetan'),
+    ('Nadine, 21', 'Semarang, Jawa Tengah', 'UNESA Kampus 1 Ketintang'),
+    ('Clarissa, 20', 'Malang, Jawa Timur', 'UNESA Kampus 3 Moestopo'),
+    ('Tiara, 19', 'Mojokerto, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
   ];
-
   @override
   Widget build(BuildContext context) {
     final data = people[person % people.length];
@@ -83,9 +89,10 @@ class _DiscoverContentState extends State<DiscoverContent> {
                             border: Border.all(color: Colors.white, width: 4),
                             boxShadow: const [
                               BoxShadow(
-                                  color: Color(0x26003770),
-                                  blurRadius: 18,
-                                  offset: Offset(0, 10)),
+                                color: Color(0x26003770),
+                                blurRadius: 18,
+                                offset: Offset(0, 10),
+                              ),
                             ],
                           ),
                           child: ClipRRect(
@@ -94,19 +101,25 @@ class _DiscoverContentState extends State<DiscoverContent> {
                               fit: StackFit.expand,
                               children: [
                                 PhotoCover(
-                                    name: data.$1, radius: BorderRadius.zero),
+                                  name: data.$1,
+                                  radius: BorderRadius.zero,
+                                ),
                                 Positioned(
                                   left: 0,
                                   right: 0,
                                   bottom: 0,
                                   child: Container(
                                     padding: const EdgeInsets.fromLTRB(
-                                        22, 80, 22, 24),
+                                      22,
+                                      80,
+                                      22,
+                                      24,
+                                    ),
                                     decoration: const BoxDecoration(
                                       gradient: LinearGradient(
                                         colors: [
                                           Colors.transparent,
-                                          Color(0xB3000000)
+                                          Color(0xB3000000),
                                         ],
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
@@ -137,15 +150,20 @@ class _DiscoverContentState extends State<DiscoverContent> {
                                         const SizedBox(height: 10),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 13, vertical: 5),
+                                            horizontal: 13,
+                                            vertical: 5,
+                                          ),
                                           decoration: BoxDecoration(
-                                            color: Colors.white
-                                                .withValues(alpha: .22),
-                                            borderRadius:
-                                                BorderRadius.circular(20),
+                                            color: Colors.white.withValues(
+                                              alpha: .22,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
                                             border: Border.all(
-                                              color: Colors.white
-                                                  .withValues(alpha: .6),
+                                              color: Colors.white.withValues(
+                                                alpha: .6,
+                                              ),
                                             ),
                                           ),
                                           child: Text(
@@ -177,19 +195,13 @@ class _DiscoverContentState extends State<DiscoverContent> {
                         Icons.close_rounded,
                         () => setState(() => person++),
                       ),
-                      _action(
-                        Icons.favorite_rounded,
-                        () {
-                          final matchedName = data.$1;
+                      _action(Icons.favorite_rounded, () {
+                        final matchedName = data.$1;
 
-                          setState(() => person++);
+                        setState(() => person++);
 
-                          go(
-                            context,
-                            MatchedScreen(matchedName: matchedName),
-                          );
-                        },
-                      ),
+                        go(context, MatchedScreen(matchedName: matchedName));
+                      }),
                     ],
                   ),
                 ),
@@ -202,21 +214,22 @@ class _DiscoverContentState extends State<DiscoverContent> {
   }
 
   Widget _action(IconData icon, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 72,
-          height: 72,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                  color: Color(0x22003770),
-                  blurRadius: 12,
-                  offset: Offset(0, 5)),
-            ],
+    onTap: onTap,
+    child: Container(
+      width: 72,
+      height: 72,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x22003770),
+            blurRadius: 12,
+            offset: Offset(0, 5),
           ),
-          child: Icon(icon, color: AppColors.blue, size: 42),
-        ),
-      );
+        ],
+      ),
+      child: Icon(icon, color: AppColors.blue, size: 42),
+    ),
+  );
 }
