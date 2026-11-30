@@ -147,6 +147,10 @@ const _peopleAssets = <String, String>{
   'reva': 'assets/images/people/reva.png',
   'yukii': 'assets/images/people/yukii.png',
   'vanessha': 'assets/images/people/vanessha.png',
+  'anindya': 'assets/images/people/anindya.jpg',
+  'celine': 'assets/images/people/celine.jpg',
+  'clarissa': 'assets/images/people/clarissa.jpg',
+  'tiara': 'assets/images/people/tiara.jpg',
 };
 
 const _orgAssets = <String, String>{

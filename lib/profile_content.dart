@@ -8,36 +8,155 @@ class ProfileContent extends StatefulWidget {
 }
 
 class _ProfileContentState extends State<ProfileContent> {
-  final _picker = ImagePicker();
+  final ImagePicker _picker = ImagePicker();
+
+  @override
+  void initState() {
+    super.initState();
+    profileRevision.addListener(_onProfileChanged);
+    profilePhotoNotifier.addListener(_onProfileChanged);
+  }
+
+  void _onProfileChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    profileRevision.removeListener(_onProfileChanged);
+    profilePhotoNotifier.removeListener(_onProfileChanged);
+    super.dispose();
+  }
+
+  // =====================================================
+  // GENDER
+  // =====================================================
+
+  bool get _isFemale {
+    return [
+      'girl',
+      'female',
+      'perempuan',
+      'woman',
+    ].contains(AppState.gender.trim().toLowerCase());
+  }
+
+  bool get _isMale {
+    return [
+      'boy',
+      'male',
+      'laki-laki',
+      'lelaki',
+      'man',
+    ].contains(AppState.gender.trim().toLowerCase());
+  }
+
+  String get _genderLabel {
+    if (_isFemale) return 'Perempuan';
+    if (_isMale) return 'Laki-laki';
+    return AppState.gender.isEmpty ? 'Belum diatur' : AppState.gender;
+  }
+
+  IconData get _genderIcon {
+    if (_isFemale) return Icons.female_rounded;
+    if (_isMale) return Icons.male_rounded;
+    return Icons.person_rounded;
+  }
+
+  // =====================================================
+  // PICK PROFILE PHOTO
+  // =====================================================
 
   Future<void> _pickImage() async {
     final file = await _picker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 900,
+      maxWidth: 1000,
+      imageQuality: 90,
     );
 
     if (file == null) return;
 
     final bytes = await file.readAsBytes();
 
+    if (!mounted) return;
+
     setState(() {
       AppState.photoBytes = bytes;
+      AppState.photoAsset = null;
     });
+
+    profilePhotoNotifier.value = bytes;
+
+    await AppState.saveProfile();
+
+    profileRevision.value++;
   }
 
+  // =====================================================
+  // PHOTO PLACEHOLDER
+  // =====================================================
+
+  Widget _buildPhotoPlaceholder() {
+    return Container(
+      width: 150,
+      height: 150,
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: [Color(0xFFD8EAFF), Color(0xFF91C3FD)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Icon(_genderIcon, color: Colors.white, size: 76),
+    );
+  }
+
+  // =====================================================
+  // PROFILE PHOTO
+  // =====================================================
+
+  Widget _buildProfilePhoto() {
+    Widget image;
+
+    if (AppState.photoBytes != null) {
+      image = Image.memory(
+        AppState.photoBytes!,
+        fit: BoxFit.cover,
+        width: 150,
+        height: 150,
+      );
+    } else if (AppState.photoAsset != null && AppState.photoAsset!.isNotEmpty) {
+      image = Image.asset(
+        AppState.photoAsset!,
+        fit: BoxFit.cover,
+        width: 150,
+        height: 150,
+        errorBuilder: (context, error, stackTrace) {
+          return _buildPhotoPlaceholder();
+        },
+      );
+    } else {
+      image = _buildPhotoPlaceholder();
+    }
+
+    return ClipOval(child: SizedBox(width: 150, height: 150, child: image));
+  }
+
+  // =====================================================
+  // LOGOUT
+  // =====================================================
+
   void _showLogoutDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           'Logout',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.navy,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.navy),
         ),
         content: const Text(
           'Apakah kamu yakin ingin keluar dari akun?',
@@ -45,12 +164,15 @@ class _ProfileContentState extends State<ProfileContent> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+            },
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
+
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text(
@@ -61,7 +183,7 @@ class _ProfileContentState extends State<ProfileContent> {
             },
             child: const Text(
               'Logout',
-              style: TextStyle(color: Colors.red),
+              style: TextStyle(color: Color(0xFFE05252)),
             ),
           ),
         ],
@@ -69,32 +191,49 @@ class _ProfileContentState extends State<ProfileContent> {
     );
   }
 
+  // =====================================================
+  // HOBBY CHIP
+  // =====================================================
+
   Widget _buildInterest(String interest) {
-    return Expanded(
-      child: Container(
-        height: 35,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: const Color(0xFFBBD9FF),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFF72AEF5),
-            width: 1.2,
-          ),
-        ),
-        child: Text(
-          interest,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Color(0xFF438FEA),
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF5FF),
+        borderRadius: BorderRadius.circular(25),
+      ),
+      child: Text(
+        interest,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF528FDE),
         ),
       ),
     );
   }
+
+  // =====================================================
+  // SECTION TITLE
+  // =====================================================
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 5, bottom: 12, top: 5),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          color: AppColors.navy,
+        ),
+      ),
+    );
+  }
+
+  // =====================================================
+  // SETTINGS ITEM
+  // =====================================================
 
   Widget _buildSettingItem({
     required IconData icon,
@@ -102,38 +241,47 @@ class _ProfileContentState extends State<ProfileContent> {
     VoidCallback? onTap,
     bool isLogout = false,
   }) {
-    return SizedBox(
-      height: 42,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(10),
+    final color = isLogout ? const Color(0xFFE05252) : const Color(0xFF579BEF);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 11),
           child: Row(
             children: [
-              SizedBox(
+              Container(
                 width: 42,
-                child: Icon(
-                  icon,
+                height: 42,
+                decoration: BoxDecoration(
                   color: isLogout
-                      ? const Color(0xFFE05252)
-                      : const Color(0xFF505050),
-                  size: 23,
+                      ? const Color(0xFFFFF0F0)
+                      : const Color(0xFFF0F6FF),
+                  borderRadius: BorderRadius.circular(13),
                 ),
+                child: Icon(icon, size: 21, color: color),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 13),
               Expanded(
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: 16,
                     color: isLogout
                         ? const Color(0xFFE05252)
-                        : const Color(0xFF222222),
-                    fontWeight: FontWeight.w400,
+                        : const Color(0xFF343E50),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
+              if (!isLogout)
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFFB4C5D9),
+                  size: 23,
+                ),
             ],
           ),
         ),
@@ -141,263 +289,342 @@ class _ProfileContentState extends State<ProfileContent> {
     );
   }
 
+  // =====================================================
+  // MAIN BUILD
+  // =====================================================
+
   @override
   Widget build(BuildContext context) {
-    final interests = AppState.interests.take(3).toList();
+    final interests = AppState.interests.toList();
+
+    final nickname = AppState.nickname.trim().isEmpty
+        ? 'Your Name'
+        : AppState.nickname.trim();
+
+    final age = AppState.age.trim();
+
+    final genderColor = _isFemale
+        ? const Color(0xFFD58ACB)
+        : const Color(0xFF579BEF);
+
+    final genderBackground = _isFemale
+        ? const Color(0xFFFCF0FA)
+        : const Color(0xFFEAF3FF);
 
     return Container(
-      color: AppColors.blue,
+      color: const Color(0xFFF5F8FE),
       child: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // HEADER
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 16, 18, 4),
-              child: Center(
-                child: Text(
-                  'Profiles',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
+            // HEADER MINIMALIS
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 17, 22, 15),
+              child: Row(
+                children: [
+                  Container(
+                    width: 43,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5F1FF),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.person_rounded,
+                      color: Color(0xFF579BEF),
+                      size: 24,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'My Profile',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Let others get to know you better!',
+                          style: TextStyle(
+                            color: Color(0xFF91A1B5),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
 
-            // PROFILE CONTENT
+            // MAIN CONTENT
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(17, 28, 17, 120),
+                padding: const EdgeInsets.fromLTRB(17, 12, 17, 120),
                 children: [
-                  // PROFILE CARD + PROFILE IMAGE
-                  Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.topCenter,
-                    children: [
-                      Container(
-                        margin: const EdgeInsets.only(top: 83),
-                        padding: const EdgeInsets.fromLTRB(
-                          24,
-                          108,
-                          24,
-                          38,
+                  // =====================================
+                  // PROFILE CARD
+                  // =====================================
+
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF8EABD0)
+                              .withValues(alpha: 0.10),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(38),
-                        ),
-                        child: Column(
-                          children: [
-                            // NAME AND GENDER
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    '${AppState.nickname}, ${AppState.age}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppColors.navy,
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 9),
-                                Icon(
-                                  AppState.gender == 'Girl'
-                                      ? Icons.female_rounded
-                                      : Icons.male_rounded,
-                                  color: AppColors.blue,
-                                  size: 30,
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 5),
-
-                            // CAMPUS
-                            Text(
-                              AppState.campus,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Color(0xFF999999),
-                                fontSize: 17,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-
-                            const SizedBox(height: 17),
-
-                            // INTERESTS
-                            Row(
-                              children: [
-                                for (int i = 0; i < interests.length; i++) ...[
-                                  if (i > 0) const SizedBox(width: 9),
-                                  _buildInterest(interests[i]),
-                                ],
-                              ],
-                            ),
-
-                            const SizedBox(height: 25),
-
-                            // EDIT PROFILE BUTTON
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 17,
-                              ),
-                              child: SizedBox(
-                                width: double.infinity,
-                                height: 57,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFFBBD9FF),
-                                        Color(0xFF78B6F8),
-                                      ],
-                                      begin: Alignment.centerLeft,
-                                      end: Alignment.centerRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(18),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x55777777),
-                                        blurRadius: 5,
-                                        offset: Offset(0, 4),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ElevatedButton(
-                                    onPressed: () {
-                                      go(
-                                        context,
-                                        const EditProfileScreen(),
-                                      );
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.transparent,
-                                      foregroundColor: Colors.white,
-                                      shadowColor: Colors.transparent,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(18),
-                                        side: const BorderSide(
-                                          color: Colors.white,
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                    ),
-                                    child: const Text(
-                                      'Edit Profile',
-                                      style: TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // PROFILE PHOTO
-                      Positioned(
-                        top: 0,
-                        child: Stack(
-                          clipBehavior: Clip.none,
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        // PROFILE PHOTO
+                        Stack(
+                          alignment: Alignment.bottomRight,
                           children: [
                             Container(
-                              width: 184,
-                              height: 184,
-                              padding: const EdgeInsets.all(6),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                              ),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.blue,
-                                    width: 4,
-                                  ),
-                                ),
-                                child: ClipOval(
-                                  child: AppState.photoBytes != null
-                                      ? Image.memory(
-                                          AppState.photoBytes!,
-                                          width: 172,
-                                          height: 172,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Image.asset(
-                                          AppState.photoAsset ??
-                                              'assets/images/people/nathan.png',
-                                          width: 172,
-                                          height: 172,
-                                          fit: BoxFit.cover,
-                                        ),
+                                border: Border.all(
+                                  color: const Color(0xFFB7D8FF),
+                                  width: 2.5,
                                 ),
                               ),
+                              child: _buildProfilePhoto(),
                             ),
 
                             // CAMERA BUTTON
-                            Positioned(
-                              right: 5,
-                              bottom: 19,
-                              child: GestureDetector(
-                                onTap: _pickImage,
-                                child: Container(
-                                  width: 49,
-                                  height: 49,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.blue,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 2.5,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x44777777),
-                                        blurRadius: 5,
-                                        offset: Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Icon(
-                                    Icons.camera_alt_rounded,
+                            GestureDetector(
+                              onTap: _pickImage,
+                              child: Container(
+                                width: 43,
+                                height: 43,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF78B6F8),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
                                     color: Colors.white,
-                                    size: 24,
+                                    width: 3,
                                   ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: Colors.white,
+                                  size: 20,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+
+                        const SizedBox(height: 13),
+
+                        GestureDetector(
+                          onTap: _pickImage,
+                          child: const Text(
+                            'Change profile photo',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF579BEF),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 19),
+
+                        // NAME AND GENDER
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                age.isEmpty ? nickname : '$nickname, $age',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.navy,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+
+                            // GENDER BADGE
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: genderBackground,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _genderIcon,
+                                    color: genderColor,
+                                    size: 16,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _genderLabel,
+                                    style: TextStyle(
+                                      color: genderColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 9),
+
+                        // CAMPUS
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.location_on_rounded,
+                              color: Color(0xFF8FA5BF),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                AppState.campus.isEmpty
+                                    ? 'Universitas Negeri Surabaya'
+                                    : AppState.campus,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF8997A9),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 23),
+
+                        // MY HOBBIES
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'My Hobbies',
+                            style: TextStyle(
+                              color: AppColors.navy,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        if (interests.isNotEmpty)
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 9,
+                            runSpacing: 10,
+                            children: interests
+                                .map((interest) => _buildInterest(interest))
+                                .toList(),
+                          )
+                        else
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Belum ada hobi yang dipilih',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF9AA6B5),
+                              ),
+                            ),
+                          ),
+
+                        const SizedBox(height: 25),
+
+                        // EDIT PROFILE
+                        SizedBox(
+                          width: double.infinity,
+                          height: 49,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              go(context, const EditProfileScreen());
+                            },
+                            icon: const Icon(Icons.edit_rounded, size: 17),
+                            label: const Text(
+                              'Edit Profile',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF78B6F8),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
 
-                  const SizedBox(height: 13),
+                  const SizedBox(height: 22),
 
-                  // SETTINGS CARD
+                  // =====================================
+                  // SETTINGS
+                  // =====================================
+                  _buildSectionTitle('Account & Settings'),
+
                   Container(
-                    padding: const EdgeInsets.fromLTRB(
-                      27,
-                      22,
-                      22,
-                      22,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(15, 10, 15, 12),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(38),
+                      borderRadius: BorderRadius.circular(25),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF8EABD0)
+                              .withValues(alpha: 0.08),
+                          blurRadius: 15,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Column(
                       children: [
@@ -406,12 +633,9 @@ class _ProfileContentState extends State<ProfileContent> {
                           title: 'Your activity',
                           onTap: () => go(
                             context,
-                            const SettingsDetailScreen(
-                              title: 'Your activity',
-                            ),
+                            const SettingsDetailScreen(title: 'Your activity'),
                           ),
                         ),
-
                         _buildSettingItem(
                           icon: Icons.access_time_rounded,
                           title: 'Time management',
@@ -422,9 +646,8 @@ class _ProfileContentState extends State<ProfileContent> {
                             ),
                           ),
                         ),
-
                         _buildSettingItem(
-                          icon: Icons.lock_rounded,
+                          icon: Icons.lock_outline_rounded,
                           title: 'Profile privacy',
                           onTap: () => go(
                             context,
@@ -433,40 +656,30 @@ class _ProfileContentState extends State<ProfileContent> {
                             ),
                           ),
                         ),
-
                         _buildSettingItem(
                           icon: Icons.block_rounded,
                           title: 'Blocked',
                           onTap: () => go(
                             context,
-                            const SettingsDetailScreen(
-                              title: 'Blocked',
-                            ),
+                            const SettingsDetailScreen(title: 'Blocked'),
                           ),
                         ),
-
                         _buildSettingItem(
                           icon: Icons.favorite_border_rounded,
                           title: 'Favorite',
                           onTap: () => go(
                             context,
-                            const SettingsDetailScreen(
-                              title: 'Favorite',
-                            ),
+                            const SettingsDetailScreen(title: 'Favorite'),
                           ),
                         ),
-
                         _buildSettingItem(
                           icon: Icons.volume_off_rounded,
                           title: 'Muted',
                           onTap: () => go(
                             context,
-                            const SettingsDetailScreen(
-                              title: 'Muted',
-                            ),
+                            const SettingsDetailScreen(title: 'Muted'),
                           ),
                         ),
-
                         _buildSettingItem(
                           icon: Icons.devices_rounded,
                           title: 'Device Permissions',
@@ -477,25 +690,18 @@ class _ProfileContentState extends State<ProfileContent> {
                             ),
                           ),
                         ),
-
                         _buildSettingItem(
-                          icon: Icons.info_rounded,
-                          title: 'About APP',
+                          icon: Icons.info_outline_rounded,
+                          title: 'About NesaDate',
                           onTap: () => go(
                             context,
-                            const SettingsDetailScreen(
-                              title: 'About APP',
-                            ),
+                            const SettingsDetailScreen(title: 'About NesaDate'),
                           ),
                         ),
 
-                        // LOGOUT
                         const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Divider(
-                            color: Color(0xFFEEEEEE),
-                            height: 1,
-                          ),
+                          padding: EdgeInsets.symmetric(vertical: 7),
+                          child: Divider(color: Color(0xFFEEF2F7), height: 1),
                         ),
 
                         _buildSettingItem(
@@ -505,6 +711,19 @@ class _ProfileContentState extends State<ProfileContent> {
                           onTap: _showLogoutDialog,
                         ),
                       ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  const Center(
+                    child: Text(
+                      'Made with love for NesaDate 💙',
+                      style: TextStyle(
+                        color: Color(0xFFA5B5C9),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -517,38 +736,31 @@ class _ProfileContentState extends State<ProfileContent> {
   }
 }
 
+// =====================================================
+// SETTINGS DETAIL SCREEN
+// =====================================================
+
 class SettingsDetailScreen extends StatelessWidget {
   final String title;
 
-  const SettingsDetailScreen({
-    super.key,
-    required this.title,
-  });
+  const SettingsDetailScreen({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pale,
+      backgroundColor: const Color(0xFFF5F8FE),
       appBar: AppBar(
         backgroundColor: AppColors.blue,
         foregroundColor: AppColors.navy,
         elevation: 0,
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(30),
           child: Text(
             'Halaman $title',
-            style: const TextStyle(
-              fontSize: 20,
-              color: AppColors.navy,
-            ),
+            style: const TextStyle(fontSize: 20, color: AppColors.navy),
           ),
         ),
       ),

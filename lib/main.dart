@@ -1,9 +1,11 @@
-import "dart:math" as math;
+import 'dart:math' as math;
+import 'dart:convert';
 
-import "package:flutter/foundation.dart";
-import "package:flutter/material.dart";
-import "package:image_picker/image_picker.dart";
-
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+// Semua part harus ditulis sebelum deklarasi variabel atau class.
 part 'app_avatar.dart';
 part 'app_colors.dart';
 part 'app_state.dart';
@@ -35,6 +37,14 @@ part 'profile_content.dart';
 part 'signup_screen.dart';
 part 'splash_screen.dart';
 part 'white_panel.dart';
+
+// SATU SUMBER FOTO PROFIL UNTUK SELURUH APLIKASI
+final ValueNotifier<String?> currentProfilePhotoPath = ValueNotifier<String?>(
+  null,
+);
+// Sumber foto profil yang digunakan bersama oleh Profile dan Chat.
+final ValueNotifier<Uint8List?> profilePhotoNotifier =
+    ValueNotifier<Uint8List?>(AppState.photoBytes);
 
 void main() => runApp(const NesaDateApp());
 
@@ -83,19 +93,6 @@ class AppFrame extends StatelessWidget {
 
 void go(BuildContext context, Widget page) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-
-Widget _q(String text, {bool small = false}) => Padding(
-  padding: const EdgeInsets.only(bottom: 9),
-  child: Text(
-    text,
-    style: TextStyle(
-      color: AppColors.navy,
-      fontSize: small ? 14 : 18,
-      height: 1.3,
-      fontWeight: FontWeight.w700,
-    ),
-  ),
-);
 
 Widget _step(int n) => Padding(
   padding: const EdgeInsets.only(top: 18, bottom: 2),

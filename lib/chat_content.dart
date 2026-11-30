@@ -4,7 +4,6 @@ part of 'main.dart';
 // STORY HELPER
 // ======================================================
 
-// URUTAN STORY
 const List<String> storyNames = [
   'Naila',
   'Raisa',
@@ -15,7 +14,6 @@ const List<String> storyNames = [
   'Bunga',
 ];
 
-// JUMLAH STORY SETIAP USER
 int storyCountFor(String name) {
   switch (name.toLowerCase()) {
     case 'naila':
@@ -37,7 +35,6 @@ int storyCountFor(String name) {
   }
 }
 
-// LOKASI FOTO STORY
 String storyAssetFor(String name, int page) {
   final username = name.toLowerCase();
 
@@ -67,6 +64,12 @@ class _ChatContentState extends State<ChatContent> {
 
   final Set<String> viewedStories = {};
 
+  // STORY MILIK SENDIRI
+  final List<XFile> myStories = [];
+
+  final ImagePicker storyPicker = ImagePicker();
+
+  // DATA CHAT
   final List<_ChatData> chats = const [
     _ChatData(
       name: 'Naila',
@@ -108,7 +111,10 @@ class _ChatContentState extends State<ChatContent> {
     _ChatData(name: 'Laura', message: 'Aku asli Surabayaaa', unread: 1),
   ];
 
-  // FILTER CHAT DAN PENCARIAN
+  // ======================================================
+  // FILTER CHAT
+  // ======================================================
+
   List<_ChatData> get filteredChats {
     List<_ChatData> result = chats;
 
@@ -127,9 +133,8 @@ class _ChatContentState extends State<ChatContent> {
     return result;
   }
 
-  // TOTAL UNREAD
   int get totalUnread {
-    return filteredChats.fold<int>(0, (sum, chat) => sum + chat.unread);
+    return filteredChats.fold(0, (sum, chat) => sum + chat.unread);
   }
 
   @override
@@ -139,7 +144,63 @@ class _ChatContentState extends State<ChatContent> {
   }
 
   // ======================================================
-  // MEMBUKA STORY
+  // UPLOAD MY STORY
+  // ======================================================
+
+  Future<void> _addMyStory() async {
+    final XFile? image = await storyPicker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+
+    if (image == null || !mounted) return;
+
+    setState(() {
+      myStories.add(image);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Story berhasil ditambahkan!')),
+    );
+  }
+
+  // ======================================================
+  // OPEN MY STORY
+  // ======================================================
+
+  void _openMyStory() {
+    if (myStories.isEmpty) {
+      _addMyStory();
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _MyStoryViewer(
+          stories: myStories,
+          storyNames: storyNames,
+          onViewed: (viewedName) {
+            if (!mounted) return;
+
+            setState(() {
+              viewedStories.add(viewedName);
+            });
+          },
+          onDelete: (index) {
+            if (!mounted) return;
+
+            setState(() {
+              myStories.removeAt(index);
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  // ======================================================
+  // OPEN FRIEND STORY
   // ======================================================
 
   void _openStory(String name) {
@@ -165,10 +226,17 @@ class _ChatContentState extends State<ChatContent> {
     );
   }
 
-  // MEMBUKA CHAT
-  void _openChat(String name) {
-    go(context, ChatRoomScreen(name: name));
+  // ======================================================
+  // OPEN CHAT
+  // ======================================================
+
+  void _openChat(_ChatData chat) {
+    go(context, ChatRoomScreen(name: chat.name, isGroup: chat.group));
   }
+
+  // ======================================================
+  // BUILD
+  // ======================================================
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +266,6 @@ class _ChatContentState extends State<ChatContent> {
 
                   const SizedBox(height: 23),
 
-                  // MESSAGES TITLE
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 23),
                     child: Row(
@@ -249,21 +316,20 @@ class _ChatContentState extends State<ChatContent> {
 
                   const SizedBox(height: 12),
 
-                  // CHAT LIST
                   Expanded(
                     child: filteredChats.isEmpty
                         ? _buildEmptyState()
                         : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(18, 0, 18, 130),
                             itemCount: filteredChats.length,
-                            separatorBuilder: (_, _) =>
+                            separatorBuilder: (_, index) =>
                                 const SizedBox(height: 5),
                             itemBuilder: (context, index) {
                               final chat = filteredChats[index];
 
                               return _ChatListTile(
                                 chat: chat,
-                                onTap: () => _openChat(chat.name),
+                                onTap: () => _openChat(chat),
                               );
                             },
                           ),
@@ -304,22 +370,32 @@ class _ChatContentState extends State<ChatContent> {
 
           SizedBox(
             height: 103,
-            child: ListView.builder(
+            child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 22),
-              itemCount: storyNames.length,
-              itemBuilder: (context, index) {
-                final name = storyNames[index];
-
-                return Padding(
+              children: [
+                // MY STORY
+                Padding(
                   padding: const EdgeInsets.only(right: 10),
-                  child: _StoryAvatar(
-                    name: name,
-                    viewed: viewedStories.contains(name),
-                    onTap: () => _openStory(name),
+                  child: _MyStoryAvatar(
+                    hasStory: myStories.isNotEmpty,
+                    onTap: _openMyStory,
+                    onAdd: _addMyStory,
                   ),
-                );
-              },
+                ),
+
+                // FRIEND STORIES
+                ...storyNames.map((name) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: _StoryAvatar(
+                      name: name,
+                      viewed: viewedStories.contains(name),
+                      onTap: () => _openStory(name),
+                    ),
+                  );
+                }),
+              ],
             ),
           ),
         ],
@@ -499,7 +575,7 @@ class _ChatContentState extends State<ChatContent> {
 }
 
 // ======================================================
-// DATA CHAT
+// CHAT DATA
 // ======================================================
 
 class _ChatData {
@@ -519,20 +595,17 @@ class _ChatData {
 }
 
 // ======================================================
-// STORY AVATAR
-// FOTO PROFIL
+// FRIEND STORY AVATAR
 // ======================================================
 
 class _StoryAvatar extends StatelessWidget {
   final String name;
-  final bool online;
   final bool viewed;
   final VoidCallback onTap;
 
   const _StoryAvatar({
     required this.name,
     required this.onTap,
-    this.online = false,
     this.viewed = false,
   });
 
@@ -562,8 +635,6 @@ class _StoryAvatar extends StatelessWidget {
                               Color(0xFF003770),
                               Color(0xFF91C3FD),
                             ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
                           ),
                     color: viewed ? AppColors.lightGrey : null,
                   ),
@@ -576,21 +647,6 @@ class _StoryAvatar extends StatelessWidget {
                     child: ClipOval(child: ProfilePhoto(size: 64, name: name)),
                   ),
                 ),
-
-                if (online)
-                  Positioned(
-                    right: -1,
-                    bottom: 1,
-                    child: Container(
-                      width: 15,
-                      height: 15,
-                      decoration: BoxDecoration(
-                        color: AppColors.online,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.chatBg, width: 2),
-                      ),
-                    ),
-                  ),
               ],
             ),
 
@@ -618,8 +674,422 @@ class _StoryAvatar extends StatelessWidget {
 }
 
 // ======================================================
-// FULLSCREEN STORY VIEWER
-// INSTAGRAM STYLE - MULTI USER
+// MY STORY AVATAR
+// ======================================================
+
+class _MyStoryAvatar extends StatelessWidget {
+  final bool hasStory;
+  final VoidCallback onTap;
+  final VoidCallback onAdd;
+
+  const _MyStoryAvatar({
+    required this.hasStory,
+    required this.onTap,
+    required this.onAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 78,
+      height: 88,
+      child: Column(
+        children: [
+          GestureDetector(
+            onTap: onTap,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 72,
+                  height: 72,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: hasStory
+                        ? const LinearGradient(
+                            colors: [
+                              Color(0xFF53A3FF),
+                              Color(0xFF003770),
+                              Color(0xFF91C3FD),
+                            ],
+                          )
+                        : null,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(
+                      child: ValueListenableBuilder<Uint8List?>(
+                        valueListenable: profilePhotoNotifier,
+                        builder: (context, photoBytes, child) {
+                          if (photoBytes != null) {
+                            return Image.memory(
+                              photoBytes,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                            );
+                          }
+
+                          return Image.asset(
+                            AppState.photoAsset ??
+                                'assets/images/people/nathan.png',
+                            width: 64,
+                            height: 64,
+                            fit: BoxFit.cover,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+
+                Positioned(
+                  right: -2,
+                  bottom: 0,
+                  child: GestureDetector(
+                    onTap: onAdd,
+                    child: Container(
+                      width: 25,
+                      height: 25,
+                      decoration: BoxDecoration(
+                        color: AppColors.blue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.chatBg, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.add_rounded,
+                        color: Colors.white,
+                        size: 19,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 3),
+
+          const Text(
+            'My Story',
+            style: TextStyle(
+              color: AppColors.navy,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ======================================================
+// MY STORY VIEWER
+// ======================================================
+
+class _MyStoryViewer extends StatefulWidget {
+  final List<XFile> stories;
+  final List<String> storyNames;
+  final Function(String) onViewed;
+  final Function(int) onDelete;
+
+  const _MyStoryViewer({
+    required this.stories,
+    required this.storyNames,
+    required this.onViewed,
+    required this.onDelete,
+  });
+
+  @override
+  State<_MyStoryViewer> createState() => _MyStoryViewerState();
+}
+
+class _MyStoryViewerState extends State<_MyStoryViewer>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  int currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 5),
+    );
+
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _next();
+      }
+    });
+
+    _controller.forward();
+  }
+
+  void _next() {
+    if (!mounted) return;
+
+    // Lanjut ke story milik sendiri berikutnya
+    if (currentIndex < widget.stories.length - 1) {
+      setState(() {
+        currentIndex++;
+      });
+
+      _controller.forward(from: 0);
+      return;
+    }
+
+    // Jika story sendiri sudah habis,
+    // lanjut otomatis ke story teman pertama
+    _controller.stop();
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _StoryViewer(
+          storyNames: widget.storyNames,
+          initialUserIndex: 0,
+          onViewed: widget.onViewed,
+        ),
+      ),
+    );
+  }
+
+  void _previous() {
+    if (currentIndex > 0) {
+      setState(() {
+        currentIndex--;
+      });
+
+      _controller.forward(from: 0);
+    }
+  }
+
+  void _deleteStory() {
+    _controller.stop();
+
+    widget.onDelete(currentIndex);
+
+    if (widget.stories.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+
+    setState(() {
+      if (currentIndex >= widget.stories.length) {
+        currentIndex = widget.stories.length - 1;
+      }
+    });
+
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final story = widget.stories[currentIndex];
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+
+          // Geser ke kiri = story berikutnya
+          if (velocity < -100) {
+            _next();
+          }
+          // Geser ke kanan = story sebelumnya
+          else if (velocity > 100) {
+            _previous();
+          }
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            FutureBuilder(
+              future: story.readAsBytes(),
+              builder: (context, snapshot) {
+                if (snapshot.hasData) {
+                  return Image.memory(
+                    snapshot.data!,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    alignment: Alignment.center,
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return const Center(
+                    child: Icon(
+                      Icons.broken_image,
+                      color: Colors.white,
+                      size: 50,
+                    ),
+                  );
+                }
+
+                return const Center(
+                  child: CircularProgressIndicator(color: Colors.white),
+                );
+              },
+            ),
+
+            SafeArea(
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: List.generate(widget.stories.length, (index) {
+                        return Expanded(
+                          child: Container(
+                            height: 3,
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white30,
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: AnimatedBuilder(
+                              animation: _controller,
+                              builder: (context, child) {
+                                double progress = 0;
+
+                                if (index < currentIndex) {
+                                  progress = 1;
+                                } else if (index == currentIndex) {
+                                  progress = _controller.value;
+                                }
+
+                                return FractionallySizedBox(
+                                  alignment: Alignment.centerLeft,
+                                  widthFactor: progress,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(5),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 15),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 20,
+                          backgroundColor: Colors.white,
+                          child: Icon(Icons.person, color: AppColors.navy),
+                        ),
+
+                        const SizedBox(width: 10),
+
+                        const Expanded(
+                          child: Text(
+                            'My Story',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+
+                        PopupMenuButton<String>(
+                          icon: const Icon(
+                            Icons.more_vert,
+                            color: Colors.white,
+                          ),
+                          color: Colors.white,
+                          onSelected: (value) {
+                            if (value == 'delete') {
+                              _deleteStory();
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline, color: Colors.red),
+                                  SizedBox(width: 10),
+                                  Text('Hapus story'),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Positioned.fill(
+              top: 80,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _previous,
+                      onLongPressStart: (_) => _controller.stop(),
+                      onLongPressEnd: (_) => _controller.forward(),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _next,
+                      onLongPressStart: (_) => _controller.stop(),
+                      onLongPressEnd: (_) => _controller.forward(),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// FRIEND STORY VIEWER
 // ======================================================
 
 class _StoryViewer extends StatefulWidget {
@@ -639,7 +1109,7 @@ class _StoryViewer extends StatefulWidget {
 
 class _StoryViewerState extends State<_StoryViewer>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  late AnimationController _controller;
 
   late int currentUserIndex;
   int currentStoryIndex = 0;
@@ -665,24 +1135,17 @@ class _StoryViewerState extends State<_StoryViewer>
       }
     });
 
-    // TUNDA UPDATE STATUS VIEWED SAMPAI BUILD SELESAI
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
       widget.onViewed(currentName);
     });
 
     _controller.forward();
   }
 
-  // ======================================================
-  // NEXT STORY
-  // ======================================================
-
   void _nextStory() {
     if (!mounted) return;
 
-    // SLIDE BERIKUTNYA DARI USER YANG SAMA
     if (currentStoryIndex < totalStories - 1) {
       setState(() {
         currentStoryIndex++;
@@ -692,7 +1155,6 @@ class _StoryViewerState extends State<_StoryViewer>
       return;
     }
 
-    // JIKA SLIDE HABIS, PINDAH KE USER BERIKUTNYA
     if (currentUserIndex < widget.storyNames.length - 1) {
       setState(() {
         currentUserIndex++;
@@ -705,18 +1167,12 @@ class _StoryViewerState extends State<_StoryViewer>
       return;
     }
 
-    // SEMUA STORY SUDAH SELESAI
     Navigator.pop(context);
   }
-
-  // ======================================================
-  // PREVIOUS STORY
-  // ======================================================
 
   void _previousStory() {
     if (!mounted) return;
 
-    // KEMBALI KE SLIDE SEBELUMNYA
     if (currentStoryIndex > 0) {
       setState(() {
         currentStoryIndex--;
@@ -726,11 +1182,10 @@ class _StoryViewerState extends State<_StoryViewer>
       return;
     }
 
-    // JIKA DI SLIDE PERTAMA, KEMBALI KE USER SEBELUMNYA
     if (currentUserIndex > 0) {
       setState(() {
         currentUserIndex--;
-        currentStoryIndex = totalStories - 1;
+        currentStoryIndex = storyCountFor(currentName) - 1;
       });
 
       widget.onViewed(currentName);
@@ -739,23 +1194,14 @@ class _StoryViewerState extends State<_StoryViewer>
       return;
     }
 
-    // JIKA SUDAH USER PERTAMA
     _controller.forward(from: 0);
   }
-
-  // ======================================================
-  // PAUSE STORY
-  // ======================================================
 
   void _pauseStory() {
     if (_controller.isAnimating) {
       _controller.stop();
     }
   }
-
-  // ======================================================
-  // RESUME STORY
-  // ======================================================
 
   void _resumeStory() {
     if (mounted && !_controller.isAnimating) {
@@ -776,7 +1222,6 @@ class _StoryViewerState extends State<_StoryViewer>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // FOTO STORY
           Positioned.fill(
             child: Image.asset(
               storyAssetFor(currentName, currentStoryIndex + 1),
@@ -797,7 +1242,6 @@ class _StoryViewerState extends State<_StoryViewer>
             ),
           ),
 
-          // OVERLAY
           Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -817,13 +1261,11 @@ class _StoryViewerState extends State<_StoryViewer>
             ),
           ),
 
-          // STORY CONTROLS
           SafeArea(
             child: Column(
               children: [
                 const SizedBox(height: 9),
 
-                // PROGRESS BAR
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
@@ -869,7 +1311,6 @@ class _StoryViewerState extends State<_StoryViewer>
 
                 const SizedBox(height: 13),
 
-                // USER PROFILE HEADER
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 15),
                   child: Row(
@@ -927,7 +1368,6 @@ class _StoryViewerState extends State<_StoryViewer>
 
                 const Spacer(),
 
-                // REPLY BAR
                 Padding(
                   padding: const EdgeInsets.fromLTRB(15, 10, 15, 18),
                   child: Row(
@@ -971,13 +1411,11 @@ class _StoryViewerState extends State<_StoryViewer>
             ),
           ),
 
-          // AREA KLIK KIRI DAN KANAN
           Positioned.fill(
             top: 65,
             bottom: 75,
             child: Row(
               children: [
-                // KLIK KIRI
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
@@ -988,7 +1426,6 @@ class _StoryViewerState extends State<_StoryViewer>
                   ),
                 ),
 
-                // KLIK KANAN
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.translucent,
@@ -1125,7 +1562,6 @@ class _ChatListTile extends StatelessWidget {
     );
   }
 
-  // AVATAR CHAT
   Widget _buildAvatar() {
     if (chat.group) {
       final asset = orgAssetFor(chat.name);

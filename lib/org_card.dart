@@ -9,10 +9,7 @@ class OrgCard extends StatelessWidget {
     this.desc, {
     super.key,
     this.username = '@unesa_community',
-    this.colors = const [
-      Color(0xFF365D7A),
-      Color(0xFF789DB8),
-    ],
+    this.colors = const [Color(0xFF365D7A), Color(0xFF789DB8)],
   });
 
   @override
@@ -24,10 +21,7 @@ class OrgCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(21),
-        border: Border.all(
-          color: const Color(0xFFE8EDF2),
-          width: 1,
-        ),
+        border: Border.all(color: const Color(0xFFE8EDF2), width: 1),
         boxShadow: const [
           BoxShadow(
             color: Color(0x100F2438),
@@ -43,11 +37,7 @@ class OrgCard extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
-                OrgLogo(
-                  name: name,
-                  colors: colors,
-                  size: 61,
-                ),
+                OrgLogo(name: name, colors: colors, size: 61),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -147,18 +137,16 @@ class OrgLogo extends StatelessWidget {
   const OrgLogo({
     super.key,
     required this.name,
-    this.colors = const [
-      Color(0xFF365D7A),
-      Color(0xFF789DB8),
-    ],
+    this.colors = const [Color(0xFF365D7A), Color(0xFF789DB8)],
     this.size = 64,
     this.asset,
   });
 
   @override
   Widget build(BuildContext context) {
-    final source =
-        (asset == null || asset!.isEmpty) ? orgAssetFor(name) : asset;
+    final source = (asset == null || asset!.isEmpty)
+        ? orgAssetFor(name)
+        : asset;
 
     return Container(
       width: size,
@@ -170,10 +158,7 @@ class OrgLogo extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(
-          color: const Color(0xFFE8EDF2),
-          width: 1,
-        ),
+        border: Border.all(color: const Color(0xFFE8EDF2), width: 1),
         boxShadow: const [
           BoxShadow(
             color: Color(0x120F2438),
