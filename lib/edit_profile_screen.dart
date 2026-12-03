@@ -13,7 +13,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _faculty = TextEditingController();
   final _program = TextEditingController();
 
-  // DAFTAR KAMPUS UNESA 1-11
+  final Color _blue = const Color(0xFF579BEF);
+  final Color _navy = const Color(0xFF19365D);
+  final Color _background = const Color(0xFFF7F9FD);
+
   final List<String> _campusOptions = [
     'Unesa Kampus 1, Ketintang',
     'Unesa Kampus 2, Lidah Wetan',
@@ -47,12 +50,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _gender = AppState.gender;
     _preference = AppState.connectionPreference;
 
-    // Ambil kampus yang sebelumnya sudah tersimpan
     _campus = AppState.campus.isEmpty
         ? 'Unesa Kampus 1, Ketintang'
         : AppState.campus;
 
-    // Pertahankan kampus lama jika tidak ada dalam daftar
     if (!_campusOptions.contains(_campus)) {
       _campusOptions.add(_campus);
     }
@@ -106,7 +107,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _saving = true);
 
     try {
-      // SIMPAN SEMUA DATA PROFIL
       AppState.nickname = name;
       AppState.age = age;
       AppState.gender = _gender;
@@ -119,10 +119,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       AppState.photoBytes = _photoBytes;
       AppState.photoAsset = null;
 
-      // SIMPAN KE SHARED PREFERENCES
       await AppState.saveProfile();
+
       profilePhotoNotifier.value = AppState.photoBytes;
       profileRevision.value++;
+
       if (!mounted) return;
 
       Navigator.pop(context);
@@ -138,20 +139,282 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  Widget _sectionLabel(String title) {
+  // HEADER SECTION
+  Widget _sectionTitle(String title, String subtitle) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: AppColors.navy,
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+      padding: const EdgeInsets.only(bottom: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: _navy,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            style: const TextStyle(color: Color(0xFF929EAE), fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // CARD CONTAINER
+  Widget _sectionCard({
+    required String title,
+    required String subtitle,
+    required Widget child,
+    IconData? icon,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: const Color(0xFFEDF1F7)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF19365D).withOpacity(.035),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Container(
+                  width: 35,
+                  height: 35,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF3FF),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: _blue, size: 18),
+                ),
+                const SizedBox(width: 11),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: _navy,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Color(0xFF9AA5B4),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 17),
+          child,
+        ],
+      ),
+    );
+  }
+
+  // MODERN TEXT FIELD
+  Widget _inputField({
+    required String label,
+    required String hint,
+    required IconData icon,
+    required TextEditingController controller,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: _navy,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          style: TextStyle(
+            color: _navy,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(color: Color(0xFFB2BBC8), fontSize: 12),
+            prefixIcon: Icon(icon, color: _blue, size: 19),
+            filled: true,
+            fillColor: const Color(0xFFF8FAFD),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 15,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: const BorderSide(color: Color(0xFFEDF1F7)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide(color: _blue, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // PROFILE PHOTO
+  Widget _buildPhoto() {
+    return Container(
+      width: 126,
+      height: 126,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [_blue, const Color(0xFFFFB8D2)]),
+        boxShadow: [
+          BoxShadow(
+            color: _blue.withOpacity(.20),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: Container(
+          color: Colors.white,
+          padding: const EdgeInsets.all(3),
+          child: ClipOval(
+            child: _photoBytes != null
+                ? Image.memory(
+                    _photoBytes!,
+                    fit: BoxFit.cover,
+                    width: 118,
+                    height: 118,
+                  )
+                : AppState.photoAsset != null && AppState.photoAsset!.isNotEmpty
+                ? Image.asset(
+                    AppState.photoAsset!,
+                    fit: BoxFit.cover,
+                    width: 118,
+                    height: 118,
+                    errorBuilder: (_, __, ___) =>
+                        Icon(Icons.person, size: 65, color: _blue),
+                  )
+                : Icon(Icons.person, size: 65, color: _blue),
+          ),
         ),
       ),
     );
   }
 
+  Widget _photoSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 23),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(23),
+        border: Border.all(color: const Color(0xFFEDF1F7)),
+      ),
+      child: Column(
+        children: [
+          Stack(
+            alignment: Alignment.bottomRight,
+            children: [
+              _buildPhoto(),
+              GestureDetector(
+                onTap: _pickProfilePhoto,
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _blue,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_rounded,
+                    color: Colors.white,
+                    size: 17,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Text(
+            _name.text.isEmpty ? 'Your Profile' : _name.text,
+            style: TextStyle(
+              color: _navy,
+              fontWeight: FontWeight.w800,
+              fontSize: 17,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Make your profile more interesting!',
+            style: TextStyle(color: Color(0xFF929EAE), fontSize: 11),
+          ),
+          const SizedBox(height: 13),
+          GestureDetector(
+            onTap: _pickProfilePhoto,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF3FF),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.edit_rounded, size: 13, color: _blue),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Change Photo',
+                    style: TextStyle(
+                      color: _blue,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // SELECTABLE OPTIONS
   Widget _choiceItem({
     required String title,
     required String value,
@@ -165,39 +428,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         onTap: () => onSelected(value),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 3),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFEAF3FF) : Colors.white,
-            borderRadius: BorderRadius.circular(30),
+            color: isSelected
+                ? const Color(0xFFEAF3FF)
+                : const Color(0xFFF9FAFC),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: isSelected
-                  ? const Color(0xFF579BEF)
-                  : const Color(0xFFE1E8F0),
-              width: isSelected ? 1.7 : 1,
+              color: isSelected ? _blue : const Color(0xFFEDF1F7),
+              width: isSelected ? 1.4 : 1,
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Column(
             children: [
-              if (isSelected) ...[
-                const Icon(
-                  Icons.check_circle_rounded,
-                  size: 15,
-                  color: Color(0xFF579BEF),
-                ),
-                const SizedBox(width: 4),
-              ],
-              Flexible(
-                child: Text(
-                  title,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected
-                        ? const Color(0xFF579BEF)
-                        : const Color(0xFF718096),
-                  ),
+              Icon(
+                isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                size: 17,
+                color: isSelected ? _blue : const Color(0xFFB8C1CD),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? _blue : const Color(0xFF718096),
                 ),
               ),
             ],
@@ -207,68 +464,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _buildPhoto() {
-    return Container(
-      width: 126,
-      height: 126,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF91C3FD), width: 2),
-      ),
-      child: ClipOval(
-        child: _photoBytes != null
-            ? Image.memory(
-                _photoBytes!,
-                width: 118,
-                height: 118,
-                fit: BoxFit.cover,
-              )
-            : AppState.photoAsset != null && AppState.photoAsset!.isNotEmpty
-            ? Image.asset(
-                AppState.photoAsset!,
-                width: 118,
-                height: 118,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.person,
-                  size: 65,
-                  color: Color(0xFF91C3FD),
-                ),
-              )
-            : const Icon(Icons.person, size: 65, color: Color(0xFF91C3FD)),
-      ),
-    );
-  }
-
+  // CAMPUS DROPDOWN
   Widget _buildCampusDropdown() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 13),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE1E8F0)),
+        color: const Color(0xFFF8FAFD),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFEDF1F7)),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: _campus,
           isExpanded: true,
           borderRadius: BorderRadius.circular(15),
-          icon: const Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: Color(0xFF579BEF),
-          ),
-          hint: const Text('Pilih kampus'),
+          icon: Icon(Icons.keyboard_arrow_down_rounded, color: _blue),
           items: _campusOptions.map((campus) {
             return DropdownMenuItem<String>(
               value: campus,
               child: Text(
                 campus,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.navy,
-                  fontWeight: FontWeight.w500,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _navy,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             );
@@ -295,152 +515,214 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.pale,
+      backgroundColor: _background,
       appBar: AppBar(
-        backgroundColor: AppColors.blue,
-        foregroundColor: Colors.white,
+        backgroundColor: _background,
+        foregroundColor: _navy,
         elevation: 0,
-        title: const Text(
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        title: Text(
           'Edit Profile',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: _navy,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+          onPressed: () => Navigator.pop(context),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(18, 5, 18, 25),
         children: [
-          // FOTO PROFIL
-          Center(
-            child: GestureDetector(
-              onTap: _pickProfilePhoto,
-              child: Column(
-                children: [
-                  Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      _buildPhoto(),
-                      Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF78B6F8),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          color: Colors.white,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Ubah foto profil',
-                    style: TextStyle(
-                      color: AppColors.blue,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
+          // PROFILE
+          _photoSection(),
+
+          const SizedBox(height: 20),
+
+          // PERSONAL INFORMATION
+          _sectionCard(
+            title: 'Personal Information',
+            subtitle: 'Tell us a little about yourself',
+            icon: Icons.person_outline_rounded,
+            child: Column(
+              children: [
+                _inputField(
+                  label: 'Nama panggilan',
+                  hint: 'Masukkan nama panggilan',
+                  icon: Icons.person_outline_rounded,
+                  controller: _name,
+                ),
+                const SizedBox(height: 17),
+                _inputField(
+                  label: 'Umur',
+                  hint: 'Masukkan umur',
+                  icon: Icons.cake_outlined,
+                  controller: _age,
+                  keyboardType: TextInputType.number,
+                ),
+              ],
             ),
           ),
 
-          const SizedBox(height: 28),
-
-          // NAMA
-          _sectionLabel('Nama panggilan'),
-          NDField('Nama panggilan', icon: Icons.person, controller: _name),
-
-          const SizedBox(height: 16),
-
-          // UMUR
-          _sectionLabel('Umur'),
-          NDField(
-            'Umur',
-            icon: Icons.cake,
-            controller: _age,
-            keyboardType: TextInputType.number,
-          ),
-
-          const SizedBox(height: 20),
+          const SizedBox(height: 15),
 
           // GENDER
-          _sectionLabel('Gender'),
-          Row(
-            children: [
-              _choiceItem(
-                title: 'Laki-laki',
-                value: 'Boy',
-                selected: _gender,
-                onSelected: (v) => setState(() => _gender = v),
-              ),
-              const SizedBox(width: 10),
-              _choiceItem(
-                title: 'Perempuan',
-                value: 'Girl',
-                selected: _gender,
-                onSelected: (v) => setState(() => _gender = v),
-              ),
-            ],
+          _sectionCard(
+            title: 'Gender',
+            subtitle: 'Pilih identitas gender kamu',
+            icon: Icons.wc_rounded,
+            child: Row(
+              children: [
+                _choiceItem(
+                  title: 'Laki-laki',
+                  value: 'Boy',
+                  selected: _gender,
+                  onSelected: (v) => setState(() => _gender = v),
+                ),
+                const SizedBox(width: 10),
+                _choiceItem(
+                  title: 'Perempuan',
+                  value: 'Girl',
+                  selected: _gender,
+                  onSelected: (v) => setState(() => _gender = v),
+                ),
+              ],
+            ),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 15),
 
-          // PREFERENSI KONEKSI
-          _sectionLabel('Tertarik membangun Koneksi dengan'),
-          Row(
-            children: [
-              _choiceItem(
-                title: 'Laki-laki',
-                value: 'Boy',
-                selected: _preference,
-                onSelected: (v) => setState(() => _preference = v),
-              ),
-              const SizedBox(width: 7),
-              _choiceItem(
-                title: 'Perempuan',
-                value: 'Girl',
-                selected: _preference,
-                onSelected: (v) => setState(() => _preference = v),
-              ),
-              const SizedBox(width: 7),
-              _choiceItem(
-                title: 'Everyone',
-                value: 'Everyone',
-                selected: _preference,
-                onSelected: (v) => setState(() => _preference = v),
-              ),
-            ],
+          // CONNECTION PREFERENCE
+          _sectionCard(
+            title: 'Connection Preference',
+            subtitle: 'Kamu tertarik membangun koneksi dengan siapa?',
+            icon: Icons.favorite_border_rounded,
+            child: Row(
+              children: [
+                _choiceItem(
+                  title: 'Laki-laki',
+                  value: 'Boy',
+                  selected: _preference,
+                  onSelected: (v) => setState(() => _preference = v),
+                ),
+                const SizedBox(width: 7),
+                _choiceItem(
+                  title: 'Perempuan',
+                  value: 'Girl',
+                  selected: _preference,
+                  onSelected: (v) => setState(() => _preference = v),
+                ),
+                const SizedBox(width: 7),
+                _choiceItem(
+                  title: 'Everyone',
+                  value: 'Everyone',
+                  selected: _preference,
+                  onSelected: (v) => setState(() => _preference = v),
+                ),
+              ],
+            ),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 15),
 
-          // KAMPUS
-          _sectionLabel('Kampus'),
-          _buildCampusDropdown(),
-
-          const SizedBox(height: 16),
-
-          // FAKULTAS
-          _sectionLabel('Fakultas'),
-          NDField('Fakultas', controller: _faculty),
-
-          const SizedBox(height: 16),
-
-          // PROGRAM STUDI
-          _sectionLabel('Program studi'),
-          NDField('Program studi', controller: _program),
-
-          const SizedBox(height: 30),
-
-          // SAVE
-          NDButton(
-            _saving ? 'Saving...' : 'Save Changes',
-            onTap: _saving ? () {} : _save,
+          // CAMPUS INFORMATION
+          _sectionCard(
+            title: 'Campus Information',
+            subtitle: 'Your university information',
+            icon: Icons.school_outlined,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kampus',
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _buildCampusDropdown(),
+                const SizedBox(height: 17),
+                _inputField(
+                  label: 'Fakultas',
+                  hint: 'Masukkan fakultas',
+                  icon: Icons.account_balance_outlined,
+                  controller: _faculty,
+                ),
+                const SizedBox(height: 17),
+                _inputField(
+                  label: 'Program Studi',
+                  hint: 'Masukkan program studi',
+                  icon: Icons.menu_book_rounded,
+                  controller: _program,
+                ),
+              ],
+            ),
           ),
 
-          const SizedBox(height: 30),
+          const SizedBox(height: 22),
         ],
+      ),
+
+      // FIXED SAVE BUTTON
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: _navy.withOpacity(.06),
+              blurRadius: 15,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 53,
+            child: ElevatedButton(
+              onPressed: _saving ? null : _save,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _blue,
+                disabledBackgroundColor: const Color(0xFFB8D5F5),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              child: _saving
+                  ? const SizedBox(
+                      width: 21,
+                      height: 21,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.check_rounded, size: 19),
+                        SizedBox(width: 8),
+                        Text(
+                          'Save Changes',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }

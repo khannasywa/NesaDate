@@ -4,7 +4,7 @@ part of 'main.dart';
 // STORY HELPER
 // ======================================================
 
-const List<String> storyNames = [
+const List<String> allStoryNames = [
   'Naila',
   'Raisa',
   'Aurel',
@@ -13,7 +13,6 @@ const List<String> storyNames = [
   'Azka',
   'Bunga',
 ];
-
 int storyCountFor(String name) {
   switch (name.toLowerCase()) {
     case 'naila':
@@ -54,9 +53,34 @@ class ChatContent extends StatefulWidget {
 
   @override
   State<ChatContent> createState() => _ChatContentState();
+  List<String> get visibleStoryNames {
+    final preference = AppState.connectionPreference;
+
+    const girls = ['Naila', 'Raisa', 'Aurel', 'Naura', 'Diva', 'Bunga'];
+
+    const boys = ['Azka'];
+
+    if (preference == 'Boy') return boys;
+    if (preference == 'Girl') return girls;
+
+    return allStoryNames;
+  }
 }
 
 class _ChatContentState extends State<ChatContent> {
+  List<String> get visibleStoryNames {
+    final preference = AppState.connectionPreference;
+
+    const girls = ['Naila', 'Raisa', 'Aurel', 'Naura', 'Diva', 'Bunga'];
+
+    const boys = ['Azka'];
+
+    if (preference == 'Boy') return boys;
+    if (preference == 'Girl') return girls;
+
+    return allStoryNames;
+  }
+
   String selectedFilter = 'All';
   String searchQuery = '';
 
@@ -68,49 +92,102 @@ class _ChatContentState extends State<ChatContent> {
   final List<XFile> myStories = [];
 
   final ImagePicker storyPicker = ImagePicker();
+  @override
+  void initState() {
+    super.initState();
+    profileRevision.addListener(_onProfileChanged);
+  }
+
+  void _onProfileChanged() {
+    if (!mounted) return;
+
+    setState(() {
+      searchQuery = '';
+      searchController.clear();
+    });
+  }
+
+  @override
+  void dispose() {
+    profileRevision.removeListener(_onProfileChanged);
+    searchController.dispose();
+    super.dispose();
+  }
 
   // DATA CHAT
-  final List<_ChatData> chats = const [
-    _ChatData(
-      name: 'Naila',
-      message: 'Jurusan apaa?',
-      unread: 2,
-      favorite: true,
-    ),
-    _ChatData(name: 'Raisa', message: 'Hehe', unread: 7, favorite: true),
-    _ChatData(name: 'Azka', message: 'Ayoo main', unread: 4),
-    _ChatData(
-      name: 'SRE Unesa',
-      message: 'Bima: Info WFC dongg',
-      unread: 9,
-      group: true,
-    ),
-    _ChatData(
-      name: 'STOPIA',
-      message: 'Lia: Kumpul di Gazebo Teknik yaa!',
-      unread: 9,
-      group: true,
-    ),
-    _ChatData(
-      name: 'BEM Unesa',
-      message: 'Devi: Ayoo rek nongkrong',
-      unread: 9,
-      group: true,
-    ),
-    _ChatData(
-      name: 'Aurel',
-      message: 'Suka main voli juga?',
-      unread: 6,
-      favorite: true,
-    ),
-    _ChatData(name: 'Naura', message: 'Asli mana kamuuu', unread: 1),
-    _ChatData(name: 'Diva', message: 'Salken yaaa', unread: 7),
-    _ChatData(name: 'Nala', message: 'Wkwkwk', unread: 4),
-    _ChatData(name: 'Nela', message: 'Masia iyaa?', unread: 9),
-    _ChatData(name: 'Mila', message: 'Coba tebaak', unread: 6),
-    _ChatData(name: 'Laura', message: 'Aku asli Surabayaaa', unread: 1),
-  ];
+  List<_ChatData> get chats {
+    final preference = AppState.connectionPreference;
 
+    final girls = <_ChatData>[
+      const _ChatData(
+        name: 'Naila',
+        message: 'Jurusan apaa?',
+        unread: 2,
+        favorite: true,
+      ),
+      const _ChatData(
+        name: 'Raisa',
+        message: 'Hehe',
+        unread: 7,
+        favorite: true,
+      ),
+      const _ChatData(
+        name: 'Aurel',
+        message: 'Suka main voli juga?',
+        unread: 6,
+        favorite: true,
+      ),
+      const _ChatData(name: 'Naura', message: 'Asli mana kamuuu', unread: 1),
+      const _ChatData(name: 'Diva', message: 'Salken yaaa', unread: 7),
+      const _ChatData(name: 'Bunga', message: 'Haii!', unread: 3),
+      const _ChatData(name: 'Nala', message: 'Wkwkwk', unread: 4),
+      const _ChatData(name: 'Nela', message: 'Masia iyaa?', unread: 9),
+      const _ChatData(name: 'Mila', message: 'Coba tebaak', unread: 6),
+      const _ChatData(name: 'Laura', message: 'Aku asli Surabayaaa', unread: 1),
+    ];
+
+    final boys = <_ChatData>[
+      const _ChatData(
+        name: 'Azka',
+        message: 'Ayoo main',
+        unread: 4,
+        favorite: true,
+      ),
+      const _ChatData(name: 'Nathan', message: 'Lagi ngapain?', unread: 2),
+      const _ChatData(name: 'Rey', message: 'Hai, salam kenal!', unread: 1),
+    ];
+
+    final groups = <_ChatData>[
+      const _ChatData(
+        name: 'SRE Unesa',
+        message: 'Bima: Info WFC dongg',
+        unread: 9,
+        group: true,
+      ),
+      const _ChatData(
+        name: 'STOPIA',
+        message: 'Lia: Kumpul di Gazebo Teknik yaa!',
+        unread: 9,
+        group: true,
+      ),
+      const _ChatData(
+        name: 'BEM Unesa',
+        message: 'Devi: Ayoo rek nongkrong',
+        unread: 9,
+        group: true,
+      ),
+    ];
+
+    if (preference == 'Boy') {
+      return [...boys, ...groups];
+    }
+
+    if (preference == 'Girl') {
+      return [...girls, ...groups];
+    }
+
+    return [...boys, ...girls, ...groups];
+  }
   // ======================================================
   // FILTER CHAT
   // ======================================================
@@ -135,12 +212,6 @@ class _ChatContentState extends State<ChatContent> {
 
   int get totalUnread {
     return filteredChats.fold(0, (sum, chat) => sum + chat.unread);
-  }
-
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
   }
 
   // ======================================================
@@ -179,7 +250,7 @@ class _ChatContentState extends State<ChatContent> {
       MaterialPageRoute(
         builder: (_) => _MyStoryViewer(
           stories: myStories,
-          storyNames: storyNames,
+          storyNames: visibleStoryNames,
           onViewed: (viewedName) {
             if (!mounted) return;
 
@@ -204,7 +275,8 @@ class _ChatContentState extends State<ChatContent> {
   // ======================================================
 
   void _openStory(String name) {
-    final index = storyNames.indexOf(name);
+    final stories = visibleStoryNames;
+    final index = stories.indexOf(name);
 
     if (index == -1) return;
 
@@ -212,7 +284,7 @@ class _ChatContentState extends State<ChatContent> {
       context,
       MaterialPageRoute(
         builder: (_) => _StoryViewer(
-          storyNames: storyNames,
+          storyNames: stories,
           initialUserIndex: index,
           onViewed: (viewedName) {
             if (!mounted) return;
@@ -225,7 +297,6 @@ class _ChatContentState extends State<ChatContent> {
       ),
     );
   }
-
   // ======================================================
   // OPEN CHAT
   // ======================================================
@@ -385,7 +456,7 @@ class _ChatContentState extends State<ChatContent> {
                 ),
 
                 // FRIEND STORIES
-                ...storyNames.map((name) {
+                ...visibleStoryNames.map((name) {
                   return Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: _StoryAvatar(

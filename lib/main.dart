@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
 // Semua part harus ditulis sebelum deklarasi variabel atau class.
 part 'app_avatar.dart';
 part 'app_colors.dart';

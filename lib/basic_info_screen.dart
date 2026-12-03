@@ -11,14 +11,20 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
   final _nickname = TextEditingController();
   final _age = TextEditingController();
 
-  late String gender;
-  late String interest;
+  String? gender;
+  String? interest;
+
   @override
   void initState() {
     super.initState();
 
-    gender = AppState.gender;
-    interest = AppState.connectionPreference;
+    _nickname.text = AppState.nickname;
+    _age.text = AppState.age;
+
+    gender = AppState.gender.isEmpty ? null : AppState.gender;
+    interest = AppState.connectionPreference.isEmpty
+        ? null
+        : AppState.connectionPreference;
   }
 
   @override
@@ -28,18 +34,42 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     super.dispose();
   }
 
-  void _save() {
-    AppState.nickname = _nickname.text.trim().isEmpty
-        ? 'Nathan'
-        : _nickname.text.trim();
+  Future<bool> _save() async {
+    final nickname = _nickname.text.trim();
+    final ageText = _age.text.trim();
+    final parsedAge = int.tryParse(ageText);
 
-    AppState.age = _age.text.trim().isEmpty ? '19' : _age.text.trim();
+    if (nickname.isEmpty ||
+        parsedAge == null ||
+        parsedAge <= 0 ||
+        gender == null ||
+        interest == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Please complete all Basic Information fields correctly.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return false;
+    }
 
-    AppState.gender = gender;
+    AppState.nickname = nickname;
+    AppState.age = ageText;
+    AppState.gender = gender!;
+    AppState.connectionPreference = interest!;
+
+    await AppState.saveProfile();
+
+    return true;
   }
 
-  void _next() {
-    _save();
+  Future<void> _next() async {
+    if (!await _save()) return;
+
+    if (!mounted) return;
+
     go(context, const CampusScreen());
   }
 
@@ -55,9 +85,10 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
       children: [
         const SizedBox(height: 2),
 
-        // NICKNAME
+        // NAMA PANGGILAN
         _sectionLabel('01', 'Nama panggilan'),
         const SizedBox(height: 10),
+
         NDField(
           'Enter your nickname...',
           controller: _nickname,
@@ -67,9 +98,10 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
         const SizedBox(height: 23),
 
-        // AGE
+        // UMUR
         _sectionLabel('02', 'Berapa umurmu?'),
         const SizedBox(height: 10),
+
         NDField(
           'Enter your age...',
           controller: _age,
@@ -77,12 +109,11 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
           keyboardType: TextInputType.number,
           icon: Icons.cake_outlined,
         ),
-
         const SizedBox(height: 25),
 
-        // GENDER
         _sectionLabel('03', 'Apa jenis kelaminmu?'),
-        const SizedBox(height: 5),
+
+        const SizedBox(height: 25),
         const Text(
           'Pilih salah satu yang sesuai dengan dirimu.',
           style: TextStyle(color: Color(0xFF929EAD), fontSize: 11, height: 1.5),
@@ -115,13 +146,13 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
         const SizedBox(height: 26),
 
-        // INTEREST
         _sectionLabel('04', 'Kamu tertarik menemukan koneksi dengan siapa?'),
         const SizedBox(height: 11),
 
         DropdownButtonFormField<String>(
           initialValue: interest,
           isExpanded: true,
+          hint: const Text('Select your preference'),
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
             color: AppColors.blue,
@@ -137,12 +168,9 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
             DropdownMenuItem(value: 'Girl', child: Text('Girl')),
           ],
           onChanged: (value) {
-            if (value != null) {
-              setState(() => interest = value);
-            }
+            setState(() => interest = value);
           },
           decoration: InputDecoration(
-            hintText: 'Select your preference',
             filled: true,
             fillColor: const Color(0xFFF8FAFD),
             contentPadding: const EdgeInsets.symmetric(
@@ -162,7 +190,6 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
 
         const SizedBox(height: 25),
 
-        // PROGRESS
         _step(1),
       ],
     ),
@@ -222,9 +249,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(17),
         onTap: () {
-          setState(() {
-            gender = label;
-          });
+          setState(() => gender = label);
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),

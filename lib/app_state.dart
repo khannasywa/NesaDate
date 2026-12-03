@@ -2,17 +2,11 @@ part of 'main.dart';
 
 final ValueNotifier<int> profileRevision = ValueNotifier<int>(0);
 
-/// Satu sumber data utama seluruh profil pengguna NesaDate.
-
 class AppState {
   static String nickname = '';
   static String age = '';
-
-  // Identitas gender pengguna: Boy / Girl
-  static String gender = 'Girl';
-
-  // Preferensi koneksi: Boy / Girl / Everyone
-  static String connectionPreference = 'Boy';
+  static String gender = '';
+  static String connectionPreference = '';
 
   static String campus = '';
   static String faculty = '';
@@ -24,24 +18,21 @@ class AppState {
   static String? photoAsset;
   static Uint8List? photoBytes;
 
-  // LOAD PROFILE
   static Future<void> loadProfile() async {
     final prefs = await SharedPreferences.getInstance();
 
-    nickname = prefs.getString('profile_nickname') ?? nickname;
-    age = prefs.getString('profile_age') ?? age;
-    gender = prefs.getString('profile_gender') ?? gender;
-
+    nickname = prefs.getString('profile_nickname') ?? '';
+    age = prefs.getString('profile_age') ?? '';
+    gender = prefs.getString('profile_gender') ?? '';
     connectionPreference =
-        prefs.getString('profile_connection_preference') ??
-        connectionPreference;
+        prefs.getString('profile_connection_preference') ?? '';
 
-    campus = prefs.getString('profile_campus') ?? campus;
-    faculty = prefs.getString('profile_faculty') ?? faculty;
-    program = prefs.getString('profile_program') ?? program;
-    year = prefs.getString('profile_year') ?? year;
+    campus = prefs.getString('profile_campus') ?? '';
+    faculty = prefs.getString('profile_faculty') ?? '';
+    program = prefs.getString('profile_program') ?? '';
+    year = prefs.getString('profile_year') ?? '';
 
-    interests = prefs.getStringList('profile_interests') ?? interests;
+    interests = prefs.getStringList('profile_interests') ?? [];
 
     photoAsset = prefs.getString('profile_photo_asset');
 
@@ -60,17 +51,16 @@ class AppState {
 
     profilePhotoNotifier.value = photoBytes;
     currentProfilePhotoPath.value = null;
+
     profileRevision.value++;
   }
 
-  // SAVE PROFILE
   static Future<void> saveProfile() async {
     final prefs = await SharedPreferences.getInstance();
 
     await prefs.setString('profile_nickname', nickname);
     await prefs.setString('profile_age', age);
     await prefs.setString('profile_gender', gender);
-
     await prefs.setString(
       'profile_connection_preference',
       connectionPreference,
@@ -95,9 +85,9 @@ class AppState {
       await prefs.remove('profile_photo_bytes');
     }
 
-    // Beritahu seluruh aplikasi bahwa profil telah berubah.
     profilePhotoNotifier.value = photoBytes;
     currentProfilePhotoPath.value = null;
+
     profileRevision.value++;
   }
 }

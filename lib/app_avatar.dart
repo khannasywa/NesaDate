@@ -114,6 +114,7 @@ class PhotoCover extends StatelessWidget {
 
 /// Foto asli yang diekstrak dari referensi desain.
 const _peopleAssets = <String, String>{
+  //GIRLS
   'nathan': 'assets/images/people/nathan.png',
   'nabila': 'assets/images/people/nabila.jpg',
   'juliana': 'assets/images/people/juliana.jpg',
@@ -151,6 +152,22 @@ const _peopleAssets = <String, String>{
   'celine': 'assets/images/people/celine.jpg',
   'clarissa': 'assets/images/people/clarissa.jpg',
   'tiara': 'assets/images/people/tiara.jpg',
+
+  // BOYS
+  'elvano': 'assets/images/people/elvano.jpg',
+  'rafka': 'assets/images/people/rafka.jpg',
+  'alvaro': 'assets/images/people/alvaro.jpg',
+  'arsen': 'assets/images/people/arsen.jpg',
+  'keanu': 'assets/images/people/keanu.jpg',
+  'naufal': 'assets/images/people/naufal.jpg',
+  'rayhan': 'assets/images/people/rayhan.jpg',
+  'farel': 'assets/images/people/farel.jpg',
+  'davin': 'assets/images/people/davin.jpg',
+  'rafael': 'assets/images/people/rafael.jpg',
+  'adrian': 'assets/images/people/adrian.jpg',
+  'zayyan': 'assets/images/people/zayyan.jpg',
+  'axcel': 'assets/images/people/axcel.jpg',
+  'revan': 'assets/images/people/revan.jpg',
 };
 
 const _orgAssets = <String, String>{
@@ -168,18 +185,19 @@ String? assetForName(String name) =>
 String? orgAssetFor(String name) => _orgAssets[name.trim().toLowerCase()];
 
 /// Foto kedua untuk kartu bertumpuk di halaman Likes.
+
 String? secondPhotoForName(String name) {
   switch (name.split(',').first.trim().toLowerCase()) {
     case 'rey':
       return 'assets/images/people/rey2.png';
+
     case 'lisa':
       return 'assets/images/people/lisa2.png';
-    case 'yuna':
-      return 'assets/images/people/yuna2.png';
-    case 'zahra':
-      return 'assets/images/people/zahra2.png';
-    case 'luna':
-      return 'assets/images/people/luna2.png';
+
+    case 'nathan':
+      return 'assets/images/people/nathan.jpg';
+
+    // Axcel tidak menggunakan foto kedua.
     default:
       return null;
   }
