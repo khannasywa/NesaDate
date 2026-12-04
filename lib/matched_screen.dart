@@ -3,10 +3,7 @@ part of 'main.dart';
 class MatchedScreen extends StatelessWidget {
   final String matchedName;
 
-  const MatchedScreen({
-    super.key,
-    required this.matchedName,
-  });
+  const MatchedScreen({super.key, required this.matchedName});
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +56,69 @@ class MatchedScreen extends StatelessWidget {
                   final cardWidth = w * 0.43;
                   final cardHeight = cardWidth * 1.22;
 
+                  // FOTO PROFIL PENGGUNA YANG LOGIN
+                  Widget _myPhotoCard() {
+                    return ValueListenableBuilder<int>(
+                      valueListenable: profileRevision,
+                      builder: (context, revision, child) {
+                        Widget photo;
+
+                        if (AppState.photoBytes != null) {
+                          photo = Image.memory(
+                            AppState.photoBytes!,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) {
+                              return PhotoCover(
+                                name: AppState.nickname,
+                                radius: BorderRadius.zero,
+                              );
+                            },
+                          );
+                        } else if (AppState.photoAsset != null &&
+                            AppState.photoAsset!.isNotEmpty) {
+                          photo = Image.asset(
+                            AppState.photoAsset!,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) {
+                              return PhotoCover(
+                                name: AppState.nickname,
+                                radius: BorderRadius.zero,
+                              );
+                            },
+                          );
+                        } else {
+                          photo = PhotoCover(
+                            name: AppState.nickname,
+                            radius: BorderRadius.zero,
+                          );
+                        }
+
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: Colors.white, width: 4),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x26000000),
+                                blurRadius: 12,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: photo,
+                          ),
+                        );
+                      },
+                    );
+                  }
+
                   return Stack(
                     clipBehavior: Clip.none,
                     alignment: Alignment.center,
@@ -72,7 +132,7 @@ class MatchedScreen extends StatelessWidget {
                           child: SizedBox(
                             width: cardWidth,
                             height: cardHeight,
-                            child: _photoCard('Nathan'),
+                            child: _myPhotoCard(),
                           ),
                         ),
                       ),
@@ -99,10 +159,7 @@ class MatchedScreen extends StatelessWidget {
                           color: Colors.white,
                           shape: BoxShape.circle,
                           boxShadow: [
-                            BoxShadow(
-                              color: Color(0x22000000),
-                              blurRadius: 10,
-                            ),
+                            BoxShadow(color: Color(0x22000000), blurRadius: 10),
                           ],
                         ),
                         child: const Icon(
@@ -153,10 +210,7 @@ class MatchedScreen extends StatelessWidget {
                 height: 46,
                 textSize: 14,
                 onTap: () {
-                  go(
-                    context,
-                    ChatRoomScreen(name: matchedName),
-                  );
+                  go(context, ChatRoomScreen(name: matchedName));
                 },
               ),
             ),
@@ -174,18 +228,12 @@ class MatchedScreen extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: Colors.transparent,
                     foregroundColor: Colors.white,
-                    side: const BorderSide(
-                      color: Colors.white,
-                      width: 2,
-                    ),
+                    side: const BorderSide(color: Colors.white, width: 2),
                     shape: const StadiumBorder(),
                   ),
                   child: const Text(
                     'Later',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
@@ -201,9 +249,7 @@ class MatchedScreen extends StatelessWidget {
         index: 2,
         onTap: (i) {
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => MainShell(initial: i),
-            ),
+            MaterialPageRoute(builder: (_) => MainShell(initial: i)),
           );
         },
       ),
@@ -216,10 +262,7 @@ class MatchedScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white,
-          width: 4,
-        ),
+        border: Border.all(color: Colors.white, width: 4),
         boxShadow: const [
           BoxShadow(
             color: Color(0x26000000),
@@ -230,10 +273,7 @@ class MatchedScreen extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
-        child: PhotoCover(
-          name: name,
-          radius: BorderRadius.zero,
-        ),
+        child: PhotoCover(name: name, radius: BorderRadius.zero),
       ),
     );
   }

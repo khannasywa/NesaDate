@@ -6,12 +6,19 @@ part of 'main.dart';
 
 const List<String> allStoryNames = [
   'Naila',
+  'Dimas',
   'Raisa',
+  'Nathan',
   'Aurel',
+  'Rei',
   'Naura',
+  'Bima',
   'Diva',
+  'Daffa',
   'Azka',
+  'Raka',
   'Bunga',
+  'Fajar',
 ];
 int storyCountFor(String name) {
   switch (name.toLowerCase()) {
@@ -29,6 +36,20 @@ int storyCountFor(String name) {
       return 2;
     case 'bunga':
       return 1;
+
+    case 'dimas':
+      return 3;
+    case 'rei':
+      return 2;
+    case 'bima':
+      return 3;
+    case 'daffa':
+      return 2;
+    case 'raka':
+      return 1;
+    case 'fajar':
+      return 3;
+
     default:
       return 0;
   }
@@ -48,45 +69,26 @@ String storyAssetFor(String name, int page) {
 // CHAT CONTENT
 // ======================================================
 
+// ======================================================
+// CHAT CONTENT
+// ======================================================
+
 class ChatContent extends StatefulWidget {
   const ChatContent({super.key});
 
   @override
   State<ChatContent> createState() => _ChatContentState();
-  List<String> get visibleStoryNames {
-    final preference = AppState.connectionPreference;
-
-    const girls = ['Naila', 'Raisa', 'Aurel', 'Naura', 'Diva', 'Bunga'];
-
-    const boys = ['Azka'];
-
-    if (preference == 'Boy') return boys;
-    if (preference == 'Girl') return girls;
-
-    return allStoryNames;
-  }
 }
 
 class _ChatContentState extends State<ChatContent> {
-  List<String> get visibleStoryNames {
-    final preference = AppState.connectionPreference;
-
-    const girls = ['Naila', 'Raisa', 'Aurel', 'Naura', 'Diva', 'Bunga'];
-
-    const boys = ['Azka'];
-
-    if (preference == 'Boy') return boys;
-    if (preference == 'Girl') return girls;
-
-    return allStoryNames;
-  }
+  final Set<String> viewedStories = {};
+  // Story cowok dan cewek ditampilkan berselang-seling
+  List<String> get visibleStoryNames => allStoryNames;
 
   String selectedFilter = 'All';
   String searchQuery = '';
 
   final TextEditingController searchController = TextEditingController();
-
-  final Set<String> viewedStories = {};
 
   // STORY MILIK SENDIRI
   final List<XFile> myStories = [];
@@ -116,8 +118,6 @@ class _ChatContentState extends State<ChatContent> {
 
   // DATA CHAT
   List<_ChatData> get chats {
-    final preference = AppState.connectionPreference;
-
     final girls = <_ChatData>[
       const _ChatData(
         name: 'Naila',
@@ -148,13 +148,26 @@ class _ChatContentState extends State<ChatContent> {
 
     final boys = <_ChatData>[
       const _ChatData(
-        name: 'Azka',
+        name: 'Dimas',
         message: 'Ayoo main',
         unread: 4,
         favorite: true,
       ),
+      const _ChatData(name: 'Elvano', message: 'Lagi sibuk apa?', unread: 3),
+      const _ChatData(name: 'Rafka', message: 'Gas ngopi?', unread: 2),
+      const _ChatData(
+        name: 'Alvaro',
+        message: 'Kamu anak fakultas apa?',
+        unread: 1,
+      ),
+      const _ChatData(name: 'Arsen', message: 'Hai, salam kenal!', unread: 4),
+      const _ChatData(
+        name: 'Keanu',
+        message: 'Seru juga ngobrol sama kamu',
+        unread: 2,
+      ),
       const _ChatData(name: 'Nathan', message: 'Lagi ngapain?', unread: 2),
-      const _ChatData(name: 'Rey', message: 'Hai, salam kenal!', unread: 1),
+      const _ChatData(name: 'Rei', message: 'Hai, salam kenal!', unread: 1),
     ];
 
     final groups = <_ChatData>[
@@ -177,16 +190,19 @@ class _ChatContentState extends State<ChatContent> {
         group: true,
       ),
     ];
+    final mixedChats = <_ChatData>[];
 
-    if (preference == 'Boy') {
-      return [...boys, ...groups];
+    for (var i = 0; i < girls.length || i < boys.length; i++) {
+      if (i < girls.length) {
+        mixedChats.add(girls[i]);
+      }
+
+      if (i < boys.length) {
+        mixedChats.add(boys[i]);
+      }
     }
 
-    if (preference == 'Girl') {
-      return [...girls, ...groups];
-    }
-
-    return [...boys, ...girls, ...groups];
+    return [...mixedChats, ...groups];
   }
   // ======================================================
   // FILTER CHAT
@@ -794,24 +810,42 @@ class _MyStoryAvatar extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: ClipOval(
-                      child: ValueListenableBuilder<Uint8List?>(
-                        valueListenable: profilePhotoNotifier,
-                        builder: (context, photoBytes, child) {
-                          if (photoBytes != null) {
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: profileRevision,
+                        builder: (context, revision, child) {
+                          // Foto profil dari galeri
+                          if (AppState.photoBytes != null) {
                             return Image.memory(
-                              photoBytes,
+                              AppState.photoBytes!,
                               width: 64,
                               height: 64,
                               fit: BoxFit.cover,
                             );
                           }
 
-                          return Image.asset(
-                            AppState.photoAsset ??
-                                'assets/images/people/nathan.png',
-                            width: 64,
-                            height: 64,
-                            fit: BoxFit.cover,
+                          // Foto profil dari asset
+                          if (AppState.photoAsset != null &&
+                              AppState.photoAsset!.isNotEmpty) {
+                            return Image.asset(
+                              AppState.photoAsset!,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) {
+                                return const Icon(
+                                  Icons.person,
+                                  color: AppColors.navy,
+                                  size: 35,
+                                );
+                              },
+                            );
+                          }
+
+                          // Jika belum ada foto profil
+                          return const Icon(
+                            Icons.person,
+                            color: AppColors.navy,
+                            size: 35,
                           );
                         },
                       ),
@@ -1663,6 +1697,21 @@ class _ChatListTile extends StatelessWidget {
                   color: AppColors.navy,
                   size: 25,
                 ),
+        ),
+      );
+    }
+    final malePhoto = maleProfilePhotos[chat.name];
+
+    if (malePhoto != null) {
+      return ClipOval(
+        child: Image.asset(
+          malePhoto,
+          width: 53,
+          height: 53,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) {
+            return ProfilePhoto(size: 53, name: chat.name);
+          },
         ),
       );
     }

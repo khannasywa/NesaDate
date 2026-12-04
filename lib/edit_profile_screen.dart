@@ -34,7 +34,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String _gender = 'Girl';
   String _preference = 'Boy';
   String _campus = 'Unesa Kampus 1, Ketintang';
+  final List<String> _hobbyOptions = const [
+    'Music',
+    'Movies & Series',
+    'Gaming',
+    'Photography',
+    'Traveling',
+    'Sports',
+    'Reading',
+    'Cooking',
+    'Art & Design',
+    'Fitness',
+    'Technology',
+    'Cafe Hopping',
+    'Dancing',
+    'Singing',
+  ];
 
+  late Set<String> _selectedHobbies;
   Uint8List? _photoBytes;
   bool _saving = false;
 
@@ -59,6 +76,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     _photoBytes = AppState.photoBytes;
+    _selectedHobbies = AppState.interests.toSet();
   }
 
   Future<void> _pickProfilePhoto() async {
@@ -103,6 +121,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       return;
     }
+    if (_selectedHobbies.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih minimal 2 hobi terlebih dahulu.')),
+      );
+      return;
+    }
 
     setState(() => _saving = true);
 
@@ -115,7 +139,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       AppState.campus = _campus;
       AppState.faculty = _faculty.text.trim();
       AppState.program = _program.text.trim();
-
+      AppState.interests = _hobbyOptions
+          .where((hobby) => _selectedHobbies.contains(hobby))
+          .toList();
       AppState.photoBytes = _photoBytes;
       AppState.photoAsset = null;
 
@@ -140,7 +166,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   // HEADER SECTION
-  Widget _sectionTitle(String title, String subtitle) {
+  Widget_sectionTitle(String title, String subtitle) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: Column(
@@ -503,6 +529,60 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
+  // HOBBIES SELECTION
+  Widget _buildHobbyChoices() {
+    return Wrap(
+      spacing: 9,
+      runSpacing: 10,
+      children: _hobbyOptions.map((hobby) {
+        final isSelected = _selectedHobbies.contains(hobby);
+
+        return GestureDetector(
+          onTap: () {
+            setState(() {
+              if (isSelected) {
+                _selectedHobbies.remove(hobby);
+              } else {
+                _selectedHobbies.add(hobby);
+              }
+            });
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0xFFEAF3FF)
+                  : const Color(0xFFF8FAFD),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: isSelected ? _blue : const Color(0xFFEDF1F7),
+                width: isSelected ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isSelected) ...[
+                  Icon(Icons.check_rounded, size: 14, color: _blue),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  hobby,
+                  style: TextStyle(
+                    color: isSelected ? _blue : const Color(0xFF718096),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   void dispose() {
     _name.dispose();
@@ -665,7 +745,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
 
-          const SizedBox(height: 22),
+          const SizedBox(height: 15),
+
+          // HOBBIES & INTERESTS
+          _sectionCard(
+            title: 'Hobbies & Interests',
+            subtitle: 'Pilih minimal 2 hobi yang kamu sukai',
+            icon: Icons.favorite_border_rounded,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHobbyChoices(),
+
+                const SizedBox(height: 13),
+
+                Text(
+                  '${_selectedHobbies.length} hobi dipilih',
+                  style: TextStyle(
+                    color: _blue,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
 

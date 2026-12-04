@@ -34,17 +34,16 @@ class _InterestsScreenState extends State<InterestsScreen> {
   }
 
   void _save() {
-    AppState.interests =
-        hobbies.where((hobby) => selected.contains(hobby)).toList();
+    AppState.interests = hobbies
+        .where((hobby) => selected.contains(hobby))
+        .toList();
   }
 
   void _next() {
     if (selected.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Pilih minimal 2 hobi terlebih dahulu',
-          ),
+          content: Text('Pilih minimal 2 hobi terlebih dahulu'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -62,50 +61,50 @@ class _InterestsScreenState extends State<InterestsScreen> {
 
   @override
   Widget build(BuildContext context) => OnboardScaffold(
-        title: 'Your Interests',
-        subtitle: 'Temukan kesamaan dengan orang lain',
-        step: 3,
-        action: 'next',
-        onNext: _next,
-        onSkip: _skip,
-        content: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    title: 'Your Interests',
+    subtitle: 'Temukan kesamaan dengan orang lain',
+    step: 3,
+    action: 'next',
+    onNext: _next,
+    onSkip: _skip,
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 4),
+        const Text(
+          'Pilih minimal 2 hobi yang kamu sukai:',
+          style: TextStyle(
+            color: AppColors.navy,
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 12,
+          runSpacing: 11,
           children: [
-            const SizedBox(height: 4),
-            const Text(
-              'Pilih minimal 2 hobi yang kamu sukai:',
-              style: TextStyle(
-                color: AppColors.navy,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-                height: 1.3,
+            for (final hobby in hobbies)
+              _hobbyChip(
+                hobby,
+                active: selected.contains(hobby),
+                onTap: () {
+                  setState(() {
+                    if (selected.contains(hobby)) {
+                      selected.remove(hobby);
+                    } else {
+                      selected.add(hobby);
+                    }
+                  });
+                },
               ),
-            ),
-            const SizedBox(height: 18),
-            Wrap(
-              spacing: 12,
-              runSpacing: 11,
-              children: [
-                for (final hobby in hobbies)
-                  _hobbyChip(
-                    hobby,
-                    active: selected.contains(hobby),
-                    onTap: () {
-                      setState(() {
-                        if (selected.contains(hobby)) {
-                          selected.remove(hobby);
-                        } else {
-                          selected.add(hobby);
-                        }
-                      });
-                    },
-                  ),
-              ],
-            ),
-            _step(3),
           ],
         ),
-      );
+        _step(3),
+      ],
+    ),
+  );
 
   Widget _hobbyChip(
     String label, {

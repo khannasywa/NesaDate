@@ -21,7 +21,7 @@ class ProfilePhoto extends StatelessWidget {
     final palette =
         _avatarPalettes[name.hashCode.abs() % _avatarPalettes.length];
     final source = (asset == null || asset!.isEmpty)
-        ? assetForName(name)
+        ? (maleProfilePhotos[name] ?? assetForName(name))
         : asset;
     final content = source == null || source.isEmpty
         ? Container(
@@ -169,7 +169,18 @@ const _peopleAssets = <String, String>{
   'axcel': 'assets/images/people/axcel.jpg',
   'revan': 'assets/images/people/revan.jpg',
 };
+// ======================================================
+// FOTO PROFIL COWOK
+// ======================================================
 
+const Map<String, String> maleProfilePhotos = {
+  'Dimas': 'assets/images/people/dimas.jpg',
+  'Rei': 'assets/images/people/rei.jpg',
+  'Bima': 'assets/images/people/bima.jpg',
+  'Daffa': 'assets/images/people/daffa.jpg',
+  'Raka': 'assets/images/people/raka.jpg',
+  'Fajar': 'assets/images/people/fajar.jpg',
+};
 const _orgAssets = <String, String>{
   'sre unesa': 'assets/images/orgs/sre.png',
   'stopia': 'assets/images/orgs/stopia.png',

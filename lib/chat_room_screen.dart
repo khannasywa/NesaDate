@@ -71,100 +71,301 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   // MEMBUAT BALASAN BERDASARKAN ISI PESAN
-  String _makeReply(String message, String sender, int index) {
+
+  // HELPER UNTUK MEMERIKSA KATA
+  bool _containsAny(String text, List<String> words) {
+    return words.any((word) => text.contains(word));
+  }
+
+  // ======================================================
+  // PERSONAL CHAT
+  // ======================================================
+
+  String _makePersonalReply(String message) {
+    final text = message.toLowerCase().trim();
+
+    // SAPAAN
+    if (_containsAny(text, ['halo', 'hai', 'hey', 'hello'])) {
+      return 'Halooo! Lagi ngapain nih?';
+    }
+
+    // GAME
+    if (_containsAny(text, ['roblox', 'game', 'gaming', 'mabar'])) {
+      return 'Wihh main apa di Roblox? Aku juga suka main game wkwk.';
+    }
+
+    // KONDISI
+    if (_containsAny(text, ['sehat', 'sehatt', 'baik', 'fine'])) {
+      return 'Syukurlahh! Hari ini ada kegiatan apa?';
+    }
+
+    if (_containsAny(text, ['capek', 'lelah', 'pusing'])) {
+      return 'Aduhh, jangan lupa istirahat yaa. Dari tadi sibuk apa?';
+    }
+
+    if (_containsAny(text, ['sedih', 'galau', 'bad mood'])) {
+      return 'Kenapaa? Cerita aja kalau kamu mau, aku dengerin.';
+    }
+
+    if (_containsAny(text, ['seneng', 'bahagia', 'happy'])) {
+      return 'Wahh ikut seneng dengernya! Ada kabar baik ya?';
+    }
+
+    // AKTIVITAS
+    if (_containsAny(text, ['lagi apa', 'ngapain', 'sedang apa'])) {
+      return 'Lagi santai aja nih sambil main HP. Kamu sendiri?';
+    }
+
+    if (_containsAny(text, ['main', 'bermain'])) {
+      return 'Asikk, biasanya kamu suka main apa lagi selain itu?';
+    }
+
+    // ASAL / TEMPAT
+    if (_containsAny(text, ['asal mana', 'dari mana', 'tinggal di mana'])) {
+      return 'Aku tinggal di sekitar Surabaya nih. Kamu juga?';
+    }
+
+    if (_containsAny(text, ['rumah', 'kos', 'kost'])) {
+      return 'Ohh gituu, sekarang lagi di rumah atau di luar?';
+    }
+
+    // KULIAH
+    if (_containsAny(text, ['kuliah', 'kelas', 'dosen'])) {
+      return 'Hari ini kelasnya sampai jam berapa?';
+    }
+
+    if (_containsAny(text, ['tugas', 'deadline', 'praktikum'])) {
+      return 'Waduhh tugas lagi 😭 Udah selesai atau masih dikerjain?';
+    }
+
+    // MAKAN
+    if (_containsAny(text, ['makan', 'lapar', 'kuliner'])) {
+      return 'Kamu udah makan belum? Aku jadi pengen makan juga wkwk.';
+    }
+
+    if (_containsAny(text, ['seblak', 'bakso', 'mie ayam'])) {
+      return 'Wahh enak banget itu. Jadi pengen juga 😭';
+    }
+
+    // PERCAKAPAN PERSONAL
+    if (_containsAny(text, ['kangen', 'rindu'])) {
+      return 'Ih masa sih? Wkwkwk aku jadi salting 😭';
+    }
+
+    if (_containsAny(text, ['makasih', 'terima kasih'])) {
+      return 'Sama-samaaa! Santai ajaa.';
+    }
+
+    if (_containsAny(text, ['maaf', 'sorry'])) {
+      return 'Gapapa kokk, nggak perlu minta maaf.';
+    }
+
+    if (_containsAny(text, ['wkwk', 'haha', 'hehe'])) {
+      return 'HAHAHA apaan sih, kamu ada-ada aja 😭';
+    }
+
+    // JAWABAN SINGKAT
+    if (['iya', 'iyaa', 'iyah', 'ya', 'yup', 'betul'].contains(text)) {
+      return 'Hehehe okee. Terus cerita dong, ada apa lagi?';
+    }
+
+    if (['enggak', 'nggak', 'gak', 'ga', 'tidak'].contains(text)) {
+      return 'Oalahh wkwk, kirain iya.';
+    }
+
+    // PERTANYAAN UMUM
+    if (text.contains('?')) {
+      if (text.contains('kamu')) {
+        return 'Hmm kalau aku sih tergantung situasinya wkwk. Kamu sendiri gimana?';
+      }
+
+      return 'Wahh menarik juga pertanyaannya. Menurut kamu gimana?';
+    }
+
+    // RESPONS CADANGAN
+    final replies = [
+      'Wihh seru juga. Terus gimana ceritanya?',
+      'Wkwkwk iya juga yaa.',
+      'Ohh gituu, baru tau aku.',
+      'Terus terus? Aku jadi penasaran.',
+      'HAHAHA kok bisa sih?',
+      'Btw kamu biasanya suka ngapain kalau lagi senggang?',
+      'Asikk, cerita lagi dong.',
+      'Oalahh, terus sekarang gimana?',
+      'Wahh menarik nih.',
+      'Eh ngomong-ngomong, hari ini kamu sibuk nggak?',
+    ];
+
+    return replies[messages.length % replies.length];
+  }
+
+  // ======================================================
+  // GROUP CHAT
+  // ======================================================
+
+  String _makeGroupReply(
+    String message,
+    String sender,
+    int index,
+    String previousReply,
+  ) {
     final text = message.toLowerCase();
+    final previous = previousReply.toLowerCase();
 
-    if (text.contains('halo') || text.contains('hai')) {
-      return 'Halooo rek! Gimana kabarnya?';
+    // Balasan anggota berikutnya menanggapi anggota sebelumnya
+    if (previousReply.isNotEmpty) {
+      if (_containsAny(previous, ['setuju', 'bener', 'betul'])) {
+        return [
+          'Nahh iya, aku juga sependapat.',
+          'Oke berarti kita satu suara nih.',
+          'Wkwkwk akhirnya ada yang sepemikiran.',
+          'Sip, kalau gitu lanjut aja.',
+        ][index % 4];
+      }
+
+      if (previous.contains('?')) {
+        return [
+          'Menurutku bisa sih, tergantung kesepakatan kita.',
+          'Aku ikut keputusan kalian aja.',
+          'Ada benarnya juga tuh.',
+          'Boleh, kita bahas sekalian.',
+        ][index % 4];
+      }
+
+      if (_containsAny(previous, ['wkwk', 'haha'])) {
+        return [
+          'HAHAHA fokus guys 😭',
+          'WKWKWK malah jadi rame.',
+          'Kalian ini ada-ada aja.',
+          'Btw balik ke pembahasan awal yuk.',
+        ][index % 4];
+      }
     }
 
-    if (text.contains('wfc')) {
-      return 'Aku bisa ikut nih! Lokasinya di mana?';
+    if (_containsAny(text, ['rapat', 'kumpul', 'meeting'])) {
+      return [
+        'Aku bisa ikut, tinggal tentuin tempatnya aja.',
+        'Jam segitu aman nggak buat semuanya?',
+        'Jangan lupa kabarin kalau ada perubahan ya.',
+        'Aku usahain datang tepat waktu.',
+      ][index % 4];
     }
 
-    if (text.contains('kumpul') || text.contains('rapat')) {
-      return 'Okeee, jam berapa kita kumpul?';
+    if (_containsAny(text, ['wfc', 'ngerjain', 'bareng'])) {
+      return [
+        'Gas! Aku ikut kalau jadi.',
+        'Lokasinya di mana nih?',
+        'Aku bisa bawa laptop sekalian.',
+        'Wahh boleh, udah lama nggak kumpul.',
+      ][index % 4];
     }
 
-    if (text.contains('tugas')) {
-      return 'Eh tugas yang mana nih? Aku belum cek.';
+    if (_containsAny(text, ['tugas', 'project', 'projek', 'progress'])) {
+      return [
+        'Progress bagianku udah hampir selesai.',
+        'Nanti aku bantu cek juga ya.',
+        'Bagian mana yang masih belum selesai?',
+        'Jangan lupa kita samain formatnya.',
+      ][index % 4];
     }
 
-    if (text.contains('kelas') || text.contains('kuliah')) {
-      return 'Wkwk aku juga baru selesai kelas.';
+    if (_containsAny(text, ['desain', 'jaket', 'merchandise'])) {
+      return [
+        'Menurutku konsepnya perlu kita matengin dulu.',
+        'Aku punya beberapa referensi nih.',
+        'Warna dan desainnya harus konsisten ya.',
+        'Boleh, nanti kita review bareng.',
+      ][index % 4];
     }
 
-    if (text.contains('makan')) {
-      return 'Gas makan bareng! Ada rekomendasi tempat?';
+    if (_containsAny(text, ['makan', 'laper', 'kuliner'])) {
+      return [
+        'WKWK malah bahas makan.',
+        'Aku ikut kalau diajak.',
+        'Cari tempat yang deket kampus aja.',
+        'Gas, sekalian istirahat.',
+      ][index % 4];
     }
 
-    if (text.contains('setuju')) {
-      return 'Nahh, aku juga setuju sama pendapat itu.';
+    if (_containsAny(text, ['halo', 'hai', 'pagi', 'malam'])) {
+      return [
+        'Halooo semuanya!',
+        'Woii ada apa nih?',
+        'Hai rek! Ada info apa?',
+        'Halo halo, baru buka grup.',
+      ][index % 4];
     }
 
-    if (text.contains('makasih') || text.contains('terima kasih')) {
-      return 'Sama-sama rek! Santai ajaa.';
+    if (_containsAny(text, ['makasih', 'terima kasih'])) {
+      return 'Sama-sama! Siapp rek.';
     }
 
     if (text.contains('?')) {
-      final replies = [
-        'Menurutku bisa banget sih.',
-        'Ada yang punya pendapat lain?',
-        'Boleh juga idenya, gimana menurut kalian?',
-        'Aku masih mikir nih wkwk.',
-      ];
-
-      return replies[index % replies.length];
+      return [
+        'Kalau aku sih setuju.',
+        'Ada opsi lain nggak?',
+        'Bisa kita pertimbangin dulu.',
+        'Menurutku idenya menarik.',
+      ][index % 4];
     }
 
     final replies = [
       'Wkwkwk bener juga.',
-      'Eh aku baru baca chatnya.',
-      'Ada yang mau ikut juga nggak?',
-      'Btw jadi kapan nih?',
-      'Wah menarik juga pembahasannya.',
-      'Aku punya ide lain nih.',
-      'Gaskeun rek!',
-      'HAHAHA kok bisaa?',
+      'Okeee, noted rek!',
+      'Ada yang punya tambahan?',
+      'Nahh ini perlu kita bahas.',
+      'Aku ikut pendapat yang lain aja.',
+      'Wah menarik tuh.',
+      'Gaskeun!',
+      'Setuju sih sama idenya.',
     ];
 
-    return replies[(message.length + index) % replies.length];
+    return replies[(text.length + index) % replies.length];
   }
 
-  // BALASAN OTOMATIS
+  // ======================================================
+  // AUTOMATIC REPLY - PERSONAL & GROUP TERPISAH
+  // ======================================================
+
   Future<void> _automaticReply(String userMessage) async {
     await Future.delayed(const Duration(milliseconds: 900));
 
     if (!mounted) return;
 
     if (widget.isGroup) {
+      // GROUP CHAT
       final shuffledMembers = List<String>.from(members)..shuffle();
 
       final replyCount = 2 + (userMessage.length % 3);
 
+      String previousReply = '';
+
       for (int i = 0; i < replyCount; i++) {
         final sender = shuffledMembers[i % shuffledMembers.length];
 
-        await Future.delayed(Duration(milliseconds: 700 + (i * 300)));
+        await Future.delayed(Duration(milliseconds: 900 + (i * 350)));
 
         if (!mounted) return;
 
-        final reply = _makeReply(userMessage, sender, i);
+        final reply = _makeGroupReply(userMessage, sender, i, previousReply);
 
         setState(() {
           messages.add(_Msg(reply, false, sender: sender));
         });
+
+        previousReply = reply;
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           _scrollToEnd();
         });
       }
     } else {
-      final reply = _makeReply(userMessage, widget.name, 0);
-
+      // PERSONAL CHAT
       await Future.delayed(const Duration(milliseconds: 500));
 
       if (!mounted) return;
+
+      final reply = _makePersonalReply(userMessage);
 
       setState(() {
         messages.add(_Msg(reply, false));

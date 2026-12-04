@@ -112,8 +112,7 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
         const SizedBox(height: 25),
 
         _sectionLabel('03', 'Apa jenis kelaminmu?'),
-
-        const SizedBox(height: 25),
+        const SizedBox(height: 10),
         const Text(
           'Pilih salah satu yang sesuai dengan dirimu.',
           style: TextStyle(color: Color(0xFF929EAD), fontSize: 11, height: 1.5),

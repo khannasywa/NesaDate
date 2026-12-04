@@ -132,7 +132,7 @@ class HomeContent extends StatelessWidget {
 
                       if (preference == 'Boy') {
                         profiles = [
-                          ['Nathan, 20', 'UNESA Kampus 1 Ketintang'],
+                          ['Evan, 20', 'UNESA Kampus 1 Ketintang'],
                           ['Azka, 20', 'UNESA Kampus 2'],
                           ['Rey, 21', 'UNESA Kampus 1 Ketintang'],
                         ];
@@ -144,7 +144,7 @@ class HomeContent extends StatelessWidget {
                         ];
                       } else {
                         profiles = [
-                          ['Nathan, 20', 'UNESA Kampus 1 Ketintang'],
+                          ['Evan, 20', 'UNESA Kampus 1 Ketintang'],
                           ['Bunga, 19', 'UNESA Kampus 2'],
                           ['Azka, 20', 'UNESA Kampus 1 Ketintang'],
                         ];
