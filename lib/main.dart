@@ -38,6 +38,7 @@ part 'profile_content.dart';
 part 'signup_screen.dart';
 part 'splash_screen.dart';
 part 'white_panel.dart';
+part 'chat_history.dart';
 
 // SATU SUMBER FOTO PROFIL UNTUK SELURUH APLIKASI
 final ValueNotifier<String?> currentProfilePhotoPath = ValueNotifier<String?>(

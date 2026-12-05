@@ -3,8 +3,14 @@ part of 'main.dart';
 class ChatRoomScreen extends StatefulWidget {
   final String name;
   final bool isGroup;
+  final String? initialMessage;
 
-  const ChatRoomScreen({super.key, this.name = 'Naila', this.isGroup = false});
+  const ChatRoomScreen({
+    super.key,
+    this.name = 'Naila',
+    this.isGroup = false,
+    this.initialMessage,
+  });
 
   @override
   State<ChatRoomScreen> createState() => _ChatRoomScreenState();
@@ -15,7 +21,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final scroll = ScrollController();
 
   bool _isReplying = false;
+  bool _isLoading = true;
+
+  bool _isFavorite = false;
+  bool _isBlocked = false;
+
   final List<_Msg> messages = [];
+
+  String get _roomId => ChatHistoryStore.roomId(widget.name, widget.isGroup);
 
   List<String> get members {
     switch (widget.name.toLowerCase()) {
@@ -33,6 +46,265 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   @override
   void initState() {
     super.initState();
+    _loadHistory();
+    _loadChatActions();
+  }
+
+  Future<void> _loadHistory() async {
+    final savedMessages = await ChatHistoryStore.load(
+      _roomId,
+
+      // Ambil percakapan awal berdasarkan nama masing-masing orang.
+      initialMessages: widget.isGroup
+          ? null
+          : ChatHistoryStore.initialHistory(widget.name, widget.initialMessage),
+
+      initialMessage: widget.isGroup ? null : widget.initialMessage,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      messages
+        ..clear()
+        ..addAll(
+          savedMessages.map(
+            (item) => _Msg(
+              item['text']?.toString() ?? '',
+              item['mine'] == true,
+              sender: item['sender']?.toString(),
+            ),
+          ),
+        );
+
+      _isLoading = false;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToEnd();
+    });
+  }
+
+  Future<void> _saveHistory() async {
+    await ChatHistoryStore.save(
+      _roomId,
+      messages.map((message) {
+        return {
+          'text': message.text,
+          'mine': message.mine,
+          'sender': message.sender,
+        };
+      }).toList(),
+    );
+  }
+
+  // ======================================================
+  // LOAD FAVORITE & BLOCK STATUS
+  // ======================================================
+
+  Future<void> _loadChatActions() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (!mounted || _isBlocked) return;
+
+    setState(() {
+      _isFavorite = prefs.getBool('nesadate_favorite_$_roomId') ?? false;
+
+      _isBlocked = prefs.getBool('nesadate_blocked_$_roomId') ?? false;
+    });
+  }
+
+  // ======================================================
+  // TOGGLE FAVORITE
+  // ======================================================
+
+  Future<void> _toggleFavorite() async {
+    final nextValue = !_isFavorite;
+
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setBool('nesadate_favorite_$_roomId', nextValue);
+    ChatHistoryStore.actionsRevision.value++;
+    if (!mounted) return;
+
+    setState(() {
+      _isFavorite = nextValue;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          nextValue
+              ? '${widget.name} ditambahkan ke favorit ❤️'
+              : '${widget.name} dihapus dari favorit',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  // ======================================================
+  // BLOCK / UNBLOCK
+  // ======================================================
+
+  Future<void> _toggleBlock() async {
+    final nextValue = !_isBlocked;
+
+    if (nextValue) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Text('Blokir ${widget.name}?'),
+            content: Text(
+              'Kamu tidak bisa mengirim pesan kepada '
+              '${widget.name} selama kontak ini diblokir.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+                child: const Text('Batal'),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+                child: const Text(
+                  'Blokir',
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (confirmed != true) return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setBool('nesadate_blocked_$_roomId', nextValue);
+    ChatHistoryStore.actionsRevision.value++;
+    if (!mounted) return;
+
+    setState(() {
+      _isBlocked = nextValue;
+
+      if (nextValue) {
+        _isReplying = false;
+        controller.clear();
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          nextValue
+              ? '${widget.name} berhasil diblokir'
+              : 'Blokir ${widget.name} dibatalkan',
+        ),
+      ),
+    );
+  }
+
+  // ======================================================
+  // FAKE VOICE CALL
+  // ======================================================
+
+  void _showFakeCall() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(25),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(25),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+
+                if (widget.isGroup)
+                  const CircleAvatar(
+                    radius: 45,
+                    backgroundColor: Color(0xFFEAF3FC),
+                    child: Icon(
+                      Icons.groups_rounded,
+                      size: 43,
+                      color: AppColors.navy,
+                    ),
+                  )
+                else
+                  ProfilePhoto(size: 90, name: widget.name),
+
+                const SizedBox(height: 18),
+
+                Text(
+                  widget.name,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+
+                const SizedBox(height: 7),
+
+                const Text(
+                  'Memanggil...',
+                  style: TextStyle(color: AppColors.grey, fontSize: 14),
+                ),
+
+                const SizedBox(height: 8),
+
+                const Text(
+                  'Panggilan suara NesaDate',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFF9AA9B8), fontSize: 11),
+                ),
+
+                const SizedBox(height: 28),
+
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pop(dialogContext);
+                  },
+                  child: Container(
+                    width: 62,
+                    height: 62,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE53935),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.call_end_rounded,
+                      color: Colors.white,
+                      size: 29,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                const Text(
+                  'Akhiri panggilan',
+                  style: TextStyle(fontSize: 12, color: AppColors.grey),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -52,11 +324,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
-  void _send() {
+  Future<void> _send() async {
     final text = controller.text.trim();
 
-    if (text.isEmpty || _isReplying) return;
-
+    if (text.isEmpty || _isReplying || _isLoading || _isBlocked) {
+      return;
+    }
     setState(() {
       messages.add(_Msg(text, true));
       controller.clear();
@@ -67,7 +340,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _scrollToEnd();
     });
 
-    _automaticReply(text);
+    await _saveHistory();
+
+    if (!mounted) return;
+
+    await _automaticReply(text);
   }
 
   // MEMBUAT BALASAN BERDASARKAN ISI PESAN
@@ -353,6 +630,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           messages.add(_Msg(reply, false, sender: sender));
         });
 
+        await _saveHistory();
+
         previousReply = reply;
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -370,6 +649,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       setState(() {
         messages.add(_Msg(reply, false));
       });
+
+      await _saveHistory();
     }
 
     if (!mounted) return;
@@ -439,22 +720,67 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       ],
                     ),
                   ),
-
                   IconButton(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Panggilan suara segera hadir'),
-                      ),
-                    ),
+                    tooltip: 'Panggilan suara',
+                    onPressed: _isBlocked ? null : _showFakeCall,
                     icon: const Icon(Icons.call_rounded, color: AppColors.grey),
                   ),
 
-                  IconButton(
-                    onPressed: () {},
+                  PopupMenuButton<String>(
+                    tooltip: 'Opsi chat',
                     icon: const Icon(
                       Icons.more_vert_rounded,
                       color: AppColors.grey,
                     ),
+                    onSelected: (value) {
+                      if (value == 'favorite') {
+                        _toggleFavorite();
+                      } else if (value == 'block') {
+                        _toggleBlock();
+                      } else if (value == 'unblock') {
+                        _toggleBlock();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: 'favorite',
+                        child: Row(
+                          children: [
+                            Icon(
+                              _isFavorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: const Color(0xFFE57391),
+                              size: 21,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              _isFavorite
+                                  ? 'Hapus dari Favorit'
+                                  : 'Tambahkan ke Favorit',
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      if (!widget.isGroup)
+                        PopupMenuItem<String>(
+                          value: _isBlocked ? 'unblock' : 'block',
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isBlocked
+                                    ? Icons.lock_open_rounded
+                                    : Icons.block_rounded,
+                                color: _isBlocked ? AppColors.blue : Colors.red,
+                                size: 21,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(_isBlocked ? 'Buka Blokir' : 'Blokir'),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -471,11 +797,21 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     controller: scroll,
                     padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
                     children: [
-                      const Center(child: _TodayChip()),
-                      const SizedBox(height: 14),
+                      if (_isLoading)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 180),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.blue,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        const Center(child: _TodayChip()),
+                        const SizedBox(height: 14),
 
-                      for (final m in messages) _Bubble(message: m),
-
+                        for (final m in messages) _Bubble(message: m),
+                      ],
                       if (_isReplying)
                         const Align(
                           alignment: Alignment.centerLeft,
@@ -524,11 +860,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                           Expanded(
                             child: TextField(
                               controller: controller,
+                              readOnly: _isBlocked,
                               textInputAction: TextInputAction.send,
                               onSubmitted: (_) => _send(),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 border: InputBorder.none,
-                                hintText: 'Ketik pesan...',
+                                hintText: _isBlocked
+                                    ? 'Kontak ini telah diblokir'
+                                    : 'Ketik pesan...',
                               ),
                             ),
                           ),
@@ -545,9 +884,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       ),
                     ),
                   ),
-
                   IconButton(
-                    onPressed: _send,
+                    onPressed: _isBlocked ? null : _send,
                     icon: const Icon(
                       Icons.send_rounded,
                       color: AppColors.blue,

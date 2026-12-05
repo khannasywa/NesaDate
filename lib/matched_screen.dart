@@ -12,235 +12,343 @@ class MatchedScreen extends StatelessWidget {
       backgroundColor: AppColors.chatBg,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            // CLOSE BUTTON
-            Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 12, 0, 0),
-                child: GestureDetector(
-                  onTap: () => Navigator.maybePop(context),
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 3),
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFDDEEFF), Color(0xFFC9E2FF), Color(0xFFEAF4FF)],
+              stops: [0.0, 0.55, 1.0],
+            ),
+          ),
+
+          child: Column(
+            children: [
+              // CLOSE BUTTON
+              Align(
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 12, 0, 0),
+                  child: GestureDetector(
+                    onTap: () => Navigator.maybePop(context),
+                    child: Container(
+                      width: 46,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFE4EEFC),
+                          width: 1.2,
                         ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.close_rounded,
-                      color: Color(0xFFAAAAAA),
-                      size: 27,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF285F9E)
+                                .withValues(alpha: .12),
+                            blurRadius: 16,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        color: AppColors.navy,
+                        size: 23,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-            // PHOTO SECTION
-            Expanded(
-              flex: 5,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final w = constraints.maxWidth;
-                  final h = constraints.maxHeight;
+              // PHOTO SECTION
+              Expanded(
+                flex: 5,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    final h = constraints.maxHeight;
 
-                  final cardWidth = w * 0.43;
-                  final cardHeight = cardWidth * 1.22;
+                    final cardWidth = w * 0.43;
+                    final cardHeight = cardWidth * 1.22;
 
-                  // FOTO PROFIL PENGGUNA YANG LOGIN
-                  Widget _myPhotoCard() {
-                    return ValueListenableBuilder<int>(
-                      valueListenable: profileRevision,
-                      builder: (context, revision, child) {
-                        Widget photo;
+                    // FOTO PROFIL PENGGUNA YANG LOGIN
+                    Widget _myPhotoCard() {
+                      return ValueListenableBuilder<int>(
+                        valueListenable: profileRevision,
+                        builder: (context, revision, child) {
+                          Widget photo;
 
-                        if (AppState.photoBytes != null) {
-                          photo = Image.memory(
-                            AppState.photoBytes!,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) {
-                              return PhotoCover(
-                                name: AppState.nickname,
-                                radius: BorderRadius.zero,
-                              );
-                            },
+                          if (AppState.photoBytes != null) {
+                            photo = Image.memory(
+                              AppState.photoBytes!,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) {
+                                return PhotoCover(
+                                  name: AppState.nickname,
+                                  radius: BorderRadius.zero,
+                                );
+                              },
+                            );
+                          } else if (AppState.photoAsset != null &&
+                              AppState.photoAsset!.isNotEmpty) {
+                            photo = Image.asset(
+                              AppState.photoAsset!,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) {
+                                return PhotoCover(
+                                  name: AppState.nickname,
+                                  radius: BorderRadius.zero,
+                                );
+                              },
+                            );
+                          } else {
+                            photo = PhotoCover(
+                              name: AppState.nickname,
+                              radius: BorderRadius.zero,
+                            );
+                          }
+
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(21),
+                              border: Border.all(color: Colors.white, width: 5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF3979C4)
+                                      .withValues(alpha: .22),
+                                  blurRadius: 23,
+                                  spreadRadius: 1,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: photo,
+                            ),
                           );
-                        } else if (AppState.photoAsset != null &&
-                            AppState.photoAsset!.isNotEmpty) {
-                          photo = Image.asset(
-                            AppState.photoAsset!,
-                            width: double.infinity,
-                            height: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) {
-                              return PhotoCover(
-                                name: AppState.nickname,
-                                radius: BorderRadius.zero,
-                              );
-                            },
-                          );
-                        } else {
-                          photo = PhotoCover(
-                            name: AppState.nickname,
-                            radius: BorderRadius.zero,
-                          );
-                        }
+                        },
+                      );
+                    }
 
-                        return Container(
-                          decoration: BoxDecoration(
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        // FIRST PHOTO
+                        Positioned(
+                          left: w * 0.08,
+                          top: h * 0.18,
+                          child: Transform.rotate(
+                            angle: -0.09,
+                            child: SizedBox(
+                              width: cardWidth,
+                              height: cardHeight,
+                              child: _myPhotoCard(),
+                            ),
+                          ),
+                        ),
+
+                        // SECOND PHOTO
+                        Positioned(
+                          right: w * 0.08,
+                          top: h * 0.34,
+                          child: Transform.rotate(
+                            angle: 0.09,
+                            child: SizedBox(
+                              width: cardWidth,
+                              height: cardHeight,
+                              child: _photoCard(matchedName),
+                            ),
+                          ),
+                        ),
+                        // DECORATIVE SPARKLES
+                        Positioned(
+                          top: h * 0.10,
+                          right: w * 0.15,
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: Colors.white, width: 4),
-                            boxShadow: const [
+                            size: 25,
+                          ),
+                        ),
+
+                        Positioned(
+                          bottom: h * 0.12,
+                          left: w * 0.17,
+                          child: Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Colors.white.withValues(alpha: .85),
+                            size: 19,
+                          ),
+                        ),
+                        // HEART
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Colors.white, Color(0xFFEAF4FF)],
+                            ),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: [
                               BoxShadow(
-                                color: Color(0x26000000),
-                                blurRadius: 12,
-                                offset: Offset(0, 6),
+                                color: const Color(0xFF91C2FF)
+                                    .withValues(alpha: .40),
+                                blurRadius: 22,
+                                spreadRadius: 2,
+                                offset: const Offset(0, 7),
                               ),
                             ],
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: photo,
+                          child: const Icon(
+                            Icons.favorite_rounded,
+                            color: AppColors.blue,
+                            size: 38,
                           ),
-                        );
-                      },
+                        ),
+                      ],
                     );
-                  }
-
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      // FIRST PHOTO
-                      Positioned(
-                        left: w * 0.08,
-                        top: h * 0.18,
-                        child: Transform.rotate(
-                          angle: -0.09,
-                          child: SizedBox(
-                            width: cardWidth,
-                            height: cardHeight,
-                            child: _myPhotoCard(),
-                          ),
-                        ),
+                  },
+                ),
+              ),
+              // MATCH BADGE
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .85),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: const Color(0xFFD5E8FF)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5F9FE5).withValues(alpha: .10),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.favorite_rounded,
+                      color: AppColors.blue,
+                      size: 13,
+                    ),
+                    SizedBox(width: 7),
+                    Text(
+                      'A NEW CONNECTION',
+                      style: TextStyle(
+                        color: AppColors.blue,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
                       ),
-
-                      // SECOND PHOTO
-                      Positioned(
-                        right: w * 0.08,
-                        top: h * 0.34,
-                        child: Transform.rotate(
-                          angle: 0.09,
-                          child: SizedBox(
-                            width: cardWidth,
-                            height: cardHeight,
-                            child: _photoCard(matchedName),
-                          ),
-                        ),
-                      ),
-
-                      // HEART
-                      Container(
-                        width: 66,
-                        height: 66,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: Color(0x22000000), blurRadius: 10),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.favorite_rounded,
-                          color: Color(0xFF91C2FF),
-                          size: 40,
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                    ),
+                  ],
+                ),
               ),
-            ),
 
-            // TITLE
-            const Text(
-              'You matched!',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 32,
-                color: Color(0xFF293A40),
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
+              const SizedBox(height: 12),
+              // TITLE
+              const Text(
+                'You matched!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 34,
+                  color: AppColors.navy,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1,
+                ),
               ),
-            ),
 
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
 
-            // SUBTITLE
-            Text(
-              'You and $matchedName have Matched!\nLets Talk!',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                color: Color(0xFF293A40),
-                height: 1.45,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // MESSAGE
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 65),
-              child: NDButton(
-                'Message',
-                height: 46,
-                textSize: 14,
-                onTap: () {
-                  go(context, ChatRoomScreen(name: matchedName));
-                },
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            // LATER
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 65),
-              child: SizedBox(
-                height: 46,
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.maybePop(context),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white, width: 2),
-                    shape: const StadiumBorder(),
+              // SUBTITLE
+              Column(
+                children: [
+                  Text(
+                    'You and $matchedName liked each other.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF40576E),
+                      height: 1.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  child: const Text(
-                    'Later',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Say hello and start a conversation!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF8295AC),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // MESSAGE
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 52),
+                child: NDButton(
+                  'Message',
+                  height: 46,
+                  textSize: 14,
+                  onTap: () {
+                    go(context, ChatRoomScreen(name: matchedName));
+                  },
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              // LATER
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 65),
+                child: SizedBox(
+                  height: 46,
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.maybePop(context),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.navy,
+                      side: const BorderSide(
+                        color: Color(0xFFD7E8FF),
+                        width: 1.5,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text(
+                      'Later',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 94),
-          ],
+              const SizedBox(height: 94),
+            ],
+          ),
         ),
       ),
 
@@ -261,18 +369,19 @@ class MatchedScreen extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white, width: 4),
-        boxShadow: const [
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: Colors.white, width: 5),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 12,
-            offset: Offset(0, 6),
+            color: const Color(0xFF3979C4).withValues(alpha: .22),
+            blurRadius: 23,
+            spreadRadius: 1,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         child: PhotoCover(name: name, radius: BorderRadius.zero),
       ),
     );

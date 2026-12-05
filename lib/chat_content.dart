@@ -82,6 +82,9 @@ class ChatContent extends StatefulWidget {
 
 class _ChatContentState extends State<ChatContent> {
   final Set<String> viewedStories = {};
+  // Status favorit dan blokir dari seluruh chat.
+  Set<String> favoriteRoomIds = {};
+  Set<String> blockedRoomIds = {};
   // Story cowok dan cewek ditampilkan berselang-seling
   List<String> get visibleStoryNames => allStoryNames;
 
@@ -97,7 +100,12 @@ class _ChatContentState extends State<ChatContent> {
   @override
   void initState() {
     super.initState();
+
     profileRevision.addListener(_onProfileChanged);
+
+    ChatHistoryStore.actionsRevision.addListener(_onChatActionsChanged);
+
+    _loadChatActions();
   }
 
   void _onProfileChanged() {
@@ -108,10 +116,47 @@ class _ChatContentState extends State<ChatContent> {
       searchController.clear();
     });
   }
+  // ======================================================
+  // LOAD FAVORITE & BLOCK STATUS
+  // ======================================================
+
+  void _onChatActionsChanged() {
+    _loadChatActions();
+  }
+
+  Future<void> _loadChatActions() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final favorites = <String>{};
+    final blocked = <String>{};
+
+    // Membaca status semua personal chat dan grup.
+    for (final chat in chats) {
+      final roomId = ChatHistoryStore.roomId(chat.name, chat.group);
+
+      if (prefs.getBool('nesadate_favorite_$roomId') == true) {
+        favorites.add(roomId);
+      }
+
+      if (prefs.getBool('nesadate_blocked_$roomId') == true) {
+        blocked.add(roomId);
+      }
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      favoriteRoomIds = favorites;
+      blockedRoomIds = blocked;
+    });
+  }
 
   @override
   void dispose() {
     profileRevision.removeListener(_onProfileChanged);
+
+    ChatHistoryStore.actionsRevision.removeListener(_onChatActionsChanged);
+
     searchController.dispose();
     super.dispose();
   }
@@ -202,7 +247,16 @@ class _ChatContentState extends State<ChatContent> {
       }
     }
 
-    return [...mixedChats, ...groups];
+    final allChats = [...mixedChats, ...groups];
+
+    return allChats.map((chat) {
+      final roomId = ChatHistoryStore.roomId(chat.name, chat.group);
+
+      return chat.copyWith(
+        favorite: favoriteRoomIds.contains(roomId),
+        blocked: blockedRoomIds.contains(roomId),
+      );
+    }).toList();
   }
   // ======================================================
   // FILTER CHAT
@@ -318,9 +372,15 @@ class _ChatContentState extends State<ChatContent> {
   // ======================================================
 
   void _openChat(_ChatData chat) {
-    go(context, ChatRoomScreen(name: chat.name, isGroup: chat.group));
+    go(
+      context,
+      ChatRoomScreen(
+        name: chat.name,
+        isGroup: chat.group,
+        initialMessage: chat.group ? null : chat.message,
+      ),
+    );
   }
-
   // ======================================================
   // BUILD
   // ======================================================
@@ -671,14 +731,27 @@ class _ChatData {
   final int unread;
   final bool group;
   final bool favorite;
+  final bool blocked;
 
   const _ChatData({
     required this.name,
     required this.message,
-    required this.unread,
+    this.unread = 0,
     this.group = false,
     this.favorite = false,
+    this.blocked = false,
   });
+
+  _ChatData copyWith({bool? favorite, bool? blocked}) {
+    return _ChatData(
+      name: name,
+      message: message,
+      unread: unread,
+      group: group,
+      favorite: favorite ?? this.favorite,
+      blocked: blocked ?? this.blocked,
+    );
+  }
 }
 
 // ======================================================
@@ -736,7 +809,6 @@ class _StoryAvatar extends StatelessWidget {
                 ),
               ],
             ),
-
             const SizedBox(height: 3),
 
             SizedBox(
@@ -1601,7 +1673,6 @@ class _ChatListTile extends StatelessWidget {
 
                         if (chat.favorite) ...[
                           const SizedBox(width: 5),
-
                           const Icon(
                             Icons.favorite_rounded,
                             color: Color(0xFF75A9E5),
@@ -1614,15 +1685,19 @@ class _ChatListTile extends StatelessWidget {
                     const SizedBox(height: 6),
 
                     Text(
-                      chat.message,
+                      chat.blocked
+                          ? 'Kontak diblokir · Ketuk untuk mengelola'
+                          : chat.message,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: hasUnread
+                        color: chat.blocked
+                            ? Colors.red.shade400
+                            : hasUnread
                             ? const Color(0xFF647A91)
                             : const Color(0xFFA5B2C1),
                         fontSize: 11,
-                        fontWeight: hasUnread
+                        fontWeight: chat.blocked || hasUnread
                             ? FontWeight.w600
                             : FontWeight.w400,
                       ),
@@ -1633,7 +1708,13 @@ class _ChatListTile extends StatelessWidget {
 
               const SizedBox(width: 8),
 
-              if (hasUnread)
+              if (chat.blocked)
+                const Icon(
+                  Icons.block_rounded,
+                  color: Colors.redAccent,
+                  size: 19,
+                )
+              else if (hasUnread)
                 Container(
                   constraints: const BoxConstraints(
                     minWidth: 23,
@@ -1700,6 +1781,7 @@ class _ChatListTile extends StatelessWidget {
         ),
       );
     }
+
     final malePhoto = maleProfilePhotos[chat.name];
 
     if (malePhoto != null) {
