@@ -4,12 +4,16 @@ class ChatRoomScreen extends StatefulWidget {
   final String name;
   final bool isGroup;
   final String? initialMessage;
+  final String? storyReplyAsset;
+  final String? storyReplyText;
 
   const ChatRoomScreen({
     super.key,
     this.name = 'Naila',
     this.isGroup = false,
     this.initialMessage,
+    this.storyReplyAsset,
+    this.storyReplyText,
   });
 
   @override
@@ -53,32 +57,48 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Future<void> _loadHistory() async {
     final savedMessages = await ChatHistoryStore.load(
       _roomId,
-
-      // Ambil percakapan awal berdasarkan nama masing-masing orang.
       initialMessages: widget.isGroup
           ? null
           : ChatHistoryStore.initialHistory(widget.name, widget.initialMessage),
-
       initialMessage: widget.isGroup ? null : widget.initialMessage,
     );
 
     if (!mounted) return;
 
+    final restoredMessages = savedMessages.map((item) {
+      return _Msg(
+        item['text']?.toString() ?? '',
+        item['mine'] == true,
+        sender: item['sender']?.toString(),
+        storyImageAsset: item['storyImageAsset']?.toString(),
+        storyOwner: item['storyOwner']?.toString(),
+      );
+    }).toList();
+
+    // TAMBAHKAN STORY YANG SEDANG DIREPLY
+    if (widget.storyReplyAsset != null && !widget.isGroup) {
+      restoredMessages.add(
+        _Msg(
+          '',
+          true,
+          storyImageAsset: widget.storyReplyAsset,
+          storyOwner: widget.name,
+        ),
+      );
+    }
+
     setState(() {
       messages
         ..clear()
-        ..addAll(
-          savedMessages.map(
-            (item) => _Msg(
-              item['text']?.toString() ?? '',
-              item['mine'] == true,
-              sender: item['sender']?.toString(),
-            ),
-          ),
-        );
+        ..addAll(restoredMessages);
 
       _isLoading = false;
     });
+
+    // SIMPAN STORY REPLY KE RIWAYAT CHAT
+    if (widget.storyReplyAsset != null && !widget.isGroup) {
+      await _saveHistory();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollToEnd();
@@ -93,6 +113,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           'text': message.text,
           'mine': message.mine,
           'sender': message.sender,
+          'storyImageAsset': message.storyImageAsset,
+          'storyOwner': message.storyOwner,
         };
       }).toList(),
     );
@@ -105,12 +127,42 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Future<void> _loadChatActions() async {
     final prefs = await SharedPreferences.getInstance();
 
-    if (!mounted || _isBlocked) return;
+    final blockedNames =
+        prefs.getStringList('nesadate_blocked_names') ?? <String>[];
+
+    final savedStatus = prefs.getBool('nesadate_blocked_$_roomId');
+
+    final isBlocked = widget.isGroup
+        ? false
+        : (savedStatus ??
+              blockedNames.any(
+                (item) => item.toLowerCase() == widget.name.toLowerCase(),
+              ));
+
+    // Sinkronisasi daftar Blocked
+    if (!widget.isGroup) {
+      if (isBlocked) {
+        if (!blockedNames.any(
+          (item) => item.toLowerCase() == widget.name.toLowerCase(),
+        )) {
+          blockedNames.add(widget.name);
+        }
+      } else {
+        blockedNames.removeWhere(
+          (item) => item.toLowerCase() == widget.name.toLowerCase(),
+        );
+      }
+
+      await prefs.setStringList('nesadate_blocked_names', blockedNames);
+    }
+
+    if (!mounted) return;
+
+    blockedChatNames.value = List<String>.from(blockedNames);
 
     setState(() {
       _isFavorite = prefs.getBool('nesadate_favorite_$_roomId') ?? false;
-
-      _isBlocked = prefs.getBool('nesadate_blocked_$_roomId') ?? false;
+      _isBlocked = isBlocked;
     });
   }
 
@@ -123,8 +175,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
     final prefs = await SharedPreferences.getInstance();
 
+    // Simpan status Favorite, bukan Block
     await prefs.setBool('nesadate_favorite_$_roomId', nextValue);
+
     ChatHistoryStore.actionsRevision.value++;
+
     if (!mounted) return;
 
     setState(() {
@@ -908,7 +963,17 @@ class _Msg {
   final bool mine;
   final String? sender;
 
-  const _Msg(this.text, this.mine, {this.sender});
+  // STORY REPLY
+  final String? storyImageAsset;
+  final String? storyOwner;
+
+  const _Msg(
+    this.text,
+    this.mine, {
+    this.sender,
+    this.storyImageAsset,
+    this.storyOwner,
+  });
 }
 
 // TODAY CHIP
@@ -939,43 +1004,86 @@ class _Bubble extends StatelessWidget {
     return Align(
       alignment: message.mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 270),
+        constraints: const BoxConstraints(maxWidth: 255),
         margin: const EdgeInsets.symmetric(vertical: 7),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.all(9),
         decoration: BoxDecoration(
           color: message.mine ? AppColors.bubble : const Color(0xFFE4E4E4),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(17),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            if (!message.mine && message.sender != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Text(
-                  message.sender!,
-                  style: const TextStyle(
+            // NAMA PEMILIK STORY
+            if (message.storyImageAsset != null) ...[
+              Row(
+                children: [
+                  const Icon(
+                    Icons.reply_rounded,
+                    size: 16,
                     color: AppColors.navy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11,
                   ),
-                ),
+                  const SizedBox(width: 5),
+                  Text(
+                    "Replied to ${message.storyOwner ?? widgetNameFallback(message.storyOwner)}'s story",
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
 
-            Text(
-              message.text,
-              style: const TextStyle(
-                color: Color(0xFF293A40),
-                fontSize: 15,
-                height: 1.3,
+              const SizedBox(height: 9),
+
+              // FOTO STORY
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  message.storyImageAsset!,
+                  width: 185,
+                  height: 215,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) {
+                    return Container(
+                      width: 185,
+                      height: 150,
+                      color: const Color(0xFFDCEBFA),
+                      child: const Icon(
+                        Icons.image_not_supported_rounded,
+                        color: AppColors.navy,
+                        size: 35,
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
+            ],
+
+            // TEKS PESAN
+            if (message.text.isNotEmpty) ...[
+              if (message.storyImageAsset != null) const SizedBox(height: 8),
+
+              Text(
+                message.text,
+                style: const TextStyle(
+                  color: Color(0xFF293A40),
+                  fontSize: 14,
+                  height: 1.4,
+                ),
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 }
+
+String widgetNameFallback(String? name) =>
+    name?.isNotEmpty == true ? name! : 'your friend';
 
 // DOODLE BACKGROUND
 class _DoodlePainter extends CustomPainter {

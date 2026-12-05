@@ -154,6 +154,7 @@ const _peopleAssets = <String, String>{
   'tiara': 'assets/images/people/tiara.jpg',
 
   // BOYS
+  'evan': 'assets/images/people/evan.jpg',
   'elvano': 'assets/images/people/elvano.jpg',
   'rafka': 'assets/images/people/rafka.jpg',
   'alvaro': 'assets/images/people/alvaro.jpg',

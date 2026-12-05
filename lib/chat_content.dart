@@ -8,7 +8,7 @@ const List<String> allStoryNames = [
   'Naila',
   'Dimas',
   'Raisa',
-  'Nathan',
+  'Axcel',
   'Aurel',
   'Rei',
   'Naura',
@@ -49,6 +49,8 @@ int storyCountFor(String name) {
       return 1;
     case 'fajar':
       return 3;
+    case 'axcel':
+      return 1;
 
     default:
       return 0;
@@ -72,6 +74,7 @@ String storyAssetFor(String name, int page) {
 // ======================================================
 // CHAT CONTENT
 // ======================================================
+final Set<String> likedStoryKeys = <String>{};
 
 class ChatContent extends StatefulWidget {
   const ChatContent({super.key});
@@ -154,10 +157,10 @@ class _ChatContentState extends State<ChatContent> {
   @override
   void dispose() {
     profileRevision.removeListener(_onProfileChanged);
-
     ChatHistoryStore.actionsRevision.removeListener(_onChatActionsChanged);
 
     searchController.dispose();
+
     super.dispose();
   }
 
@@ -211,7 +214,7 @@ class _ChatContentState extends State<ChatContent> {
         message: 'Seru juga ngobrol sama kamu',
         unread: 2,
       ),
-      const _ChatData(name: 'Nathan', message: 'Lagi ngapain?', unread: 2),
+      const _ChatData(name: 'Axcel', message: 'Lagi ngapain?', unread: 2),
       const _ChatData(name: 'Rei', message: 'Hai, salam kenal!', unread: 1),
     ];
 
@@ -1288,18 +1291,51 @@ class _StoryViewerState extends State<_StoryViewer>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
+  final TextEditingController _replyController = TextEditingController();
+
   late int currentUserIndex;
   int currentStoryIndex = 0;
 
-  String get currentName => widget.storyNames[currentUserIndex];
+  String get currentName {
+    if (currentUserIndex < 0 || currentUserIndex >= widget.storyNames.length) {
+      return '';
+    }
 
-  int get totalStories => storyCountFor(currentName);
+    return widget.storyNames[currentUserIndex];
+  }
+
+  int get totalStories => currentName.isEmpty ? 0 : storyCountFor(currentName);
+
+  String get currentStoryKey =>
+      '${currentName.toLowerCase()}_${currentStoryIndex + 1}';
+
+  // MENCARI STORY TEMAN BERIKUTNYA
+  int _findNextStoryUser(int startIndex) {
+    for (int i = startIndex; i < widget.storyNames.length; i++) {
+      if (storyCountFor(widget.storyNames[i]) > 0) {
+        return i;
+      }
+    }
+
+    return -1;
+  }
+
+  // MENCARI STORY TEMAN SEBELUMNYA
+  int _findPreviousStoryUser(int startIndex) {
+    for (int i = startIndex; i >= 0; i--) {
+      if (storyCountFor(widget.storyNames[i]) > 0) {
+        return i;
+      }
+    }
+
+    return -1;
+  }
 
   @override
   void initState() {
     super.initState();
 
-    currentUserIndex = widget.initialUserIndex;
+    currentUserIndex = _findNextStoryUser(widget.initialUserIndex);
 
     _controller = AnimationController(
       vsync: this,
@@ -1312,16 +1348,33 @@ class _StoryViewerState extends State<_StoryViewer>
       }
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      widget.onViewed(currentName);
-    });
+    if (currentUserIndex >= 0) {
+      _controller.forward();
 
-    _controller.forward();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && totalStories > 0) {
+          widget.onViewed(currentName);
+        }
+      });
+    }
   }
 
+  // LIKE / UNLIKE STORY
+  void _toggleStoryLike() {
+    if (currentName.isEmpty) return;
+
+    setState(() {
+      if (likedStoryKeys.contains(currentStoryKey)) {
+        likedStoryKeys.remove(currentStoryKey);
+      } else {
+        likedStoryKeys.add(currentStoryKey);
+      }
+    });
+  }
+
+  // STORY BERIKUTNYA
   void _nextStory() {
-    if (!mounted) return;
+    if (!mounted || totalStories == 0) return;
 
     if (currentStoryIndex < totalStories - 1) {
       setState(() {
@@ -1332,23 +1385,25 @@ class _StoryViewerState extends State<_StoryViewer>
       return;
     }
 
-    if (currentUserIndex < widget.storyNames.length - 1) {
-      setState(() {
-        currentUserIndex++;
-        currentStoryIndex = 0;
-      });
+    final nextUser = _findNextStoryUser(currentUserIndex + 1);
 
-      widget.onViewed(currentName);
-
-      _controller.forward(from: 0);
+    if (nextUser == -1) {
+      Navigator.pop(context);
       return;
     }
 
-    Navigator.pop(context);
+    setState(() {
+      currentUserIndex = nextUser;
+      currentStoryIndex = 0;
+    });
+
+    widget.onViewed(currentName);
+    _controller.forward(from: 0);
   }
 
+  // STORY SEBELUMNYA
   void _previousStory() {
-    if (!mounted) return;
+    if (!mounted || totalStories == 0) return;
 
     if (currentStoryIndex > 0) {
       setState(() {
@@ -1359,90 +1414,181 @@ class _StoryViewerState extends State<_StoryViewer>
       return;
     }
 
-    if (currentUserIndex > 0) {
-      setState(() {
-        currentUserIndex--;
-        currentStoryIndex = storyCountFor(currentName) - 1;
-      });
+    final previousUser = _findPreviousStoryUser(currentUserIndex - 1);
 
-      widget.onViewed(currentName);
+    if (previousUser == -1) return;
 
-      _controller.forward(from: 0);
-      return;
-    }
+    setState(() {
+      currentUserIndex = previousUser;
+      currentStoryIndex = storyCountFor(currentName) - 1;
+    });
 
+    widget.onViewed(currentName);
     _controller.forward(from: 0);
   }
 
+  // PAUSE STORY
   void _pauseStory() {
     if (_controller.isAnimating) {
       _controller.stop();
     }
   }
 
+  // LANJUTKAN STORY
   void _resumeStory() {
-    if (mounted && !_controller.isAnimating) {
+    if (mounted &&
+        totalStories > 0 &&
+        !_controller.isAnimating &&
+        !_controller.isCompleted) {
       _controller.forward();
     }
+  }
+
+  // KIRIM BALASAN STORY KE CHAT
+  Future<void> _sendStoryReply() async {
+    final replyText = _replyController.text.trim();
+
+    if (replyText.isEmpty || currentName.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+    _controller.stop();
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatRoomScreen(
+          name: currentName,
+          isGroup: false,
+          storyReplyAsset: storyAssetFor(currentName, currentStoryIndex + 1),
+          storyReplyText: replyText,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    _replyController.clear();
+    _controller.forward();
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _replyController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (totalStories == 0) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.photo_library_outlined,
+                color: Colors.white70,
+                size: 45,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Story belum tersedia',
+                style: TextStyle(color: Colors.white),
+              ),
+              const SizedBox(height: 15),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text(
+                  'Kembali',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final storyAsset = storyAssetFor(currentName, currentStoryIndex + 1);
+
     return Scaffold(
       backgroundColor: Colors.black,
+      resizeToAvoidBottomInset: true,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: Image.asset(
-              storyAssetFor(currentName, currentStoryIndex + 1),
-              key: ValueKey('${currentName}_$currentStoryIndex'),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) {
-                return const ColoredBox(
-                  color: Color(0xFFB7D9F8),
-                  child: Center(
-                    child: Icon(
-                      Icons.image_not_supported_rounded,
-                      color: AppColors.navy,
-                      size: 55,
-                    ),
-                  ),
-                );
-              },
-            ),
+          // GAMBAR STORY
+          Image.asset(
+            storyAsset,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) {
+              return const Center(
+                child: Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white,
+                  size: 50,
+                ),
+              );
+            },
           ),
 
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0.35),
-                      Colors.transparent,
-                      Colors.transparent,
-                    ],
-                    stops: const [0, 0.22, 1],
-                  ),
+          // GRADASI AGAR HEADER DAN INPUT TERBACA
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black54,
+                    Colors.transparent,
+                    Colors.transparent,
+                    Colors.black54,
+                  ],
+                  stops: [0, 0.25, 0.65, 1],
                 ),
               ),
             ),
           ),
 
+          // AREA TAP KIRI DAN KANAN
+          // Diletakkan sebelum SafeArea supaya tidak menutupi input.
+          Positioned.fill(
+            top: 65,
+            bottom: 85,
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _previousStory,
+                    onLongPressStart: (_) => _pauseStory(),
+                    onLongPressEnd: (_) => _resumeStory(),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _nextStory,
+                    onLongPressStart: (_) => _pauseStory(),
+                    onLongPressEnd: (_) => _resumeStory(),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // HEADER DAN REPLY BAR
           SafeArea(
             child: Column(
               children: [
                 const SizedBox(height: 9),
 
+                // PROGRESS STORY
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(
@@ -1488,6 +1634,7 @@ class _StoryViewerState extends State<_StoryViewer>
 
                 const SizedBox(height: 13),
 
+                // HEADER NAMA TEMAN
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 15),
                   child: Row(
@@ -1519,7 +1666,6 @@ class _StoryViewerState extends State<_StoryViewer>
                                 fontSize: 13,
                               ),
                             ),
-
                             const Text(
                               '5 minutes ago',
                               style: TextStyle(
@@ -1545,71 +1691,71 @@ class _StoryViewerState extends State<_StoryViewer>
 
                 const Spacer(),
 
+                // REPLY BAR
                 Padding(
                   padding: const EdgeInsets.fromLTRB(15, 10, 15, 18),
                   child: Row(
                     children: [
+                      // INPUT BALASAN
                       Expanded(
                         child: Container(
                           height: 45,
-                          padding: const EdgeInsets.symmetric(horizontal: 17),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(30),
                             border: Border.all(color: Colors.white70),
                           ),
-                          alignment: Alignment.centerLeft,
-                          child: const Text(
-                            'Reply to story...',
-                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          alignment: Alignment.center,
+                          child: TextField(
+                            controller: _replyController,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                            cursorColor: Colors.white,
+                            textCapitalization: TextCapitalization.sentences,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _sendStoryReply(),
+                            decoration: const InputDecoration(
+                              hintText: 'Reply to story...',
+                              hintStyle: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                              border: InputBorder.none,
+                              isCollapsed: true,
+                            ),
                           ),
                         ),
                       ),
 
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
 
-                      const Icon(
-                        Icons.favorite_border_rounded,
-                        color: Colors.white,
-                        size: 27,
+                      // LIKE BUTTON
+                      IconButton(
+                        onPressed: _toggleStoryLike,
+                        icon: Icon(
+                          likedStoryKeys.contains(currentStoryKey)
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          color: likedStoryKeys.contains(currentStoryKey)
+                              ? const Color(0xFFFF6485)
+                              : Colors.white,
+                          size: 27,
+                        ),
                       ),
 
-                      const SizedBox(width: 12),
-
-                      const Icon(
-                        Icons.send_rounded,
-                        color: Colors.white,
-                        size: 24,
+                      // SEND BUTTON
+                      IconButton(
+                        onPressed: _sendStoryReply,
+                        icon: const Icon(
+                          Icons.send_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Positioned.fill(
-            top: 65,
-            bottom: 75,
-            child: Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: _previousStory,
-                    onLongPressStart: (_) => _pauseStory(),
-                    onLongPressEnd: (_) => _resumeStory(),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: _nextStory,
-                    onLongPressStart: (_) => _pauseStory(),
-                    onLongPressEnd: (_) => _resumeStory(),
-                    child: const SizedBox.expand(),
                   ),
                 ),
               ],

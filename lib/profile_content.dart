@@ -1,5 +1,44 @@
 part of 'main.dart';
 
+// =====================================================
+// BLOCKED ACCOUNTS
+// =====================================================
+
+final ValueNotifier<List<String>> blockedChatNames =
+    ValueNotifier<List<String>>([]);
+
+void addBlockedChat(String name) {
+  final cleanName = name.trim();
+
+  if (cleanName.isEmpty) return;
+
+  final alreadyBlocked = blockedChatNames.value.any(
+    (item) => item.toLowerCase() == cleanName.toLowerCase(),
+  );
+
+  if (!alreadyBlocked) {
+    blockedChatNames.value = [...blockedChatNames.value, cleanName];
+  }
+}
+
+Future<void> removeBlockedChat(String name) async {
+  final updated = blockedChatNames.value
+      .where((item) => item.toLowerCase() != name.toLowerCase())
+      .toList();
+
+  blockedChatNames.value = updated;
+
+  final prefs = await SharedPreferences.getInstance();
+
+  await prefs.setStringList('nesadate_blocked_names', updated);
+
+  final roomId = ChatHistoryStore.roomId(name, false);
+
+  await prefs.setBool('nesadate_blocked_$roomId', false);
+
+  ChatHistoryStore.actionsRevision.value++;
+}
+
 class ProfileContent extends StatefulWidget {
   const ProfileContent({super.key});
 
@@ -13,14 +52,31 @@ class _ProfileContentState extends State<ProfileContent> {
   @override
   void initState() {
     super.initState();
+
     profileRevision.addListener(_onProfileChanged);
     profilePhotoNotifier.addListener(_onProfileChanged);
+
+    _loadBlockedAccounts();
   }
 
   void _onProfileChanged() {
     if (mounted) {
       setState(() {});
     }
+  }
+
+  // =====================================================
+  // LOAD BLOCKED ACCOUNTS
+  // =====================================================
+
+  Future<void> _loadBlockedAccounts() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final names = prefs.getStringList('nesadate_blocked_names') ?? <String>[];
+
+    if (!mounted) return;
+
+    blockedChatNames.value = List<String>.from(names);
   }
 
   @override
@@ -740,6 +796,10 @@ class _ProfileContentState extends State<ProfileContent> {
 // SETTINGS DETAIL SCREEN
 // =====================================================
 
+// =====================================================
+// SETTINGS DETAIL SCREEN
+// =====================================================
+
 class SettingsDetailScreen extends StatelessWidget {
   final String title;
 
@@ -755,15 +815,157 @@ class SettingsDetailScreen extends StatelessWidget {
         elevation: 0,
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Text(
-            'Halaman $title',
-            style: const TextStyle(fontSize: 20, color: AppColors.navy),
-          ),
-        ),
-      ),
+      body: title == 'Blocked'
+          ? const _BlockedAccountsContent()
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(30),
+                child: Text(
+                  'Halaman $title',
+                  style: const TextStyle(fontSize: 20, color: AppColors.navy),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+// =====================================================
+// BLOCKED ACCOUNTS CONTENT
+// =====================================================
+
+class _BlockedAccountsContent extends StatelessWidget {
+  const _BlockedAccountsContent();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: blockedChatNames,
+      builder: (context, blockedNames, child) {
+        if (blockedNames.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(30),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE5F1FF),
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                    child: const Icon(
+                      Icons.block_rounded,
+                      size: 45,
+                      color: Color(0xFF78B6F8),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'No Blocked Accounts',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Accounts you block will appear here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Color(0xFF91A1B5)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return ListView.separated(
+          padding: const EdgeInsets.all(18),
+          itemCount: blockedNames.length,
+          separatorBuilder: (_, index) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final name = blockedNames[index];
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF8EABD0).withValues(alpha: 0.08),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: const Color(0xFFE5F1FF),
+                    child: Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : '?',
+                      style: const TextStyle(
+                        color: Color(0xFF579BEF),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: const TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Blocked account',
+                          style: TextStyle(
+                            color: Color(0xFF91A1B5),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await removeBlockedChat(name);
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('$name has been unblocked.'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF579BEF),
+                    ),
+                    child: const Text(
+                      'Unblock',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
