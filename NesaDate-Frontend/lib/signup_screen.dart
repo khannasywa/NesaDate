@@ -2,6 +2,7 @@ part of 'main.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
+
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
@@ -12,6 +13,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
@@ -37,6 +39,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   void _goToLogin() {
     final navigator = Navigator.of(context);
+
     if (navigator.canPop()) {
       navigator.pop();
     } else {
@@ -49,17 +52,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
+
     return Scaffold(
       backgroundColor: AppColors.blue,
       body: Column(
         children: [
+          // HEADER
           SizedBox(
-            height: height * .31,
+            height: height * .29,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: NesaHeaderBackdrop(
-                    height: height * .31,
+                    height: height * .29,
                     bottomLeftFactor: 1,
                     bottomRightFactor: 1,
                   ),
@@ -71,10 +76,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        BrandLogo(size: 200),
-                        SizedBox(height: 4),
+                        BrandLogo(size: 150),
+                        SizedBox(height: 8),
                         Text(
-                          'Sign in to continue',
+                          'Create your account',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 17,
@@ -88,6 +93,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ],
             ),
           ),
+
+          // FORM
           Expanded(
             child: Container(
               width: double.infinity,
@@ -96,13 +103,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(46)),
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(40, 42, 40, 28),
+                padding: const EdgeInsets.fromLTRB(26, 32, 26, 28),
                 child: Form(
                   key: _formKey,
                   child: Column(
                     children: [
                       const Text(
-                        'Sign up to join',
+                        'Create your account',
                         style: TextStyle(
                           fontSize: 24,
                           color: Color(0xFFC4C4C4),
@@ -110,46 +117,67 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           letterSpacing: -0.2,
                         ),
                       ),
-                      const SizedBox(height: 10),
+
+                      const SizedBox(height: 24),
+
+                      // FULL NAME
                       NDField(
-                        'Name',
-                        icon: Icons.person,
+                        'Full Name',
+                        icon: Icons.person_outline,
                         controller: _name,
                         validator: (v) {
                           final value = v?.trim() ?? '';
-                          if (value.isEmpty) return 'Nama wajib diisi';
+
+                          if (value.isEmpty) {
+                            return 'Nama wajib diisi';
+                          }
+
                           if (value.length < 2) {
                             return 'Nama minimal 2 karakter';
                           }
+
                           return null;
                         },
                       ),
-                      const SizedBox(height: 10),
+
+                      const SizedBox(height: 15),
+
+                      // EMAIL
                       NDField(
                         'Email Address',
                         icon: Icons.mail_outline,
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
-                        compact: true,
                         validator: (v) {
-                          final value = v?.trim() ?? '';
-                          if (value.isEmpty) return 'Email wajib diisi';
-                          if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                              .hasMatch(value)) {
-                            return 'Format email tidak valid';
+                          final value = v?.trim().toLowerCase() ?? '';
+
+                          if (value.isEmpty) {
+                            return 'Email wajib diisi';
                           }
+
+                          if (!RegExp(r'^[a-zA-Z0-9._%+-]+@mhs\.unesa\.ac\.id$')
+                              .hasMatch(value)) {
+                            return 'Gunakan email @mhs.unesa.ac.id';
+                          }
+
                           return null;
                         },
                       ),
-                      const SizedBox(height: 10),
+
+                      const SizedBox(height: 15),
+
+                      // PASSWORD
                       NDField(
                         'Password',
                         icon: Icons.lock,
                         controller: _password,
                         obscure: _obscurePassword,
                         suffix: IconButton(
-                          onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
                           icon: Icon(
                             _obscurePassword
                                 ? Icons.visibility_off_outlined
@@ -162,21 +190,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           if (v == null || v.isEmpty) {
                             return 'Password wajib diisi';
                           }
+
                           if (v.length < 6) {
                             return 'Password minimal 6 karakter';
                           }
+
                           return null;
                         },
                       ),
-                      const SizedBox(height: 10),
+
+                      const SizedBox(height: 15),
+
+                      // CONFIRM PASSWORD
                       NDField(
                         'Re enter Password',
                         icon: Icons.lock,
                         controller: _confirm,
                         obscure: _obscureConfirm,
                         suffix: IconButton(
-                          onPressed: () => setState(
-                              () => _obscureConfirm = !_obscureConfirm),
+                          onPressed: () {
+                            setState(() {
+                              _obscureConfirm = !_obscureConfirm;
+                            });
+                          },
                           icon: Icon(
                             _obscureConfirm
                                 ? Icons.visibility_off_outlined
@@ -189,59 +225,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           if (v == null || v.isEmpty) {
                             return 'Konfirmasi password wajib diisi';
                           }
+
                           if (v != _password.text) {
-                            return 'Konfirmasi password tidak sama';
+                            return 'Password tidak cocok';
                           }
+
                           return null;
                         },
                       ),
-                      const SizedBox(height: 38),
+
+                      const SizedBox(height: 28),
+
+                      // SIGN UP BUTTON
                       NDButton(
                         'Sign up',
                         onTap: _register,
-                        height: 55,
+                        height: 53,
                         textSize: 14,
                       ),
-                      const SizedBox(height: 22),
-                      const _OrDivider(),
+
+                      const SizedBox(height: 24),
+
+                      const _SignupOrDivider(),
+
                       const SizedBox(height: 20),
-                      SizedBox(
-                        height: 53,
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _register,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.facebook,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: const Row(
-                            children: [
-                              SizedBox(width: 34),
-                              Text(
-                                'f',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              SizedBox(width: 20),
-                              Expanded(
-                                child: Text(
-                                  'Sign up with facebook',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 24),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 30),
+
+                      // GOOGLE BUTTON
+                      const _SignupGoogleButton(),
+
+                      const SizedBox(height: 26),
+
+                      // LOGIN LINK
                       Wrap(
                         alignment: WrapAlignment.center,
                         crossAxisAlignment: WrapCrossAlignment.center,
@@ -257,7 +271,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           GestureDetector(
                             onTap: _goToLogin,
                             child: const Text(
-                              'Login in',
+                              'Login',
                               style: TextStyle(
                                 color: AppColors.blue,
                                 fontSize: 14,
@@ -279,20 +293,67 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
+// DIVIDER
+class _SignupOrDivider extends StatelessWidget {
+  const _SignupOrDivider();
+
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          const Expanded(child: Divider(color: Color(0xFFC4C4C4), height: 1)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            child: Text(
-              'or',
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: Color(0xFFDCE5EF), height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            'OR',
+            style: TextStyle(
+              color: Colors.grey.shade500,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const Expanded(child: Divider(color: Color(0xFFC4C4C4), height: 1)),
+        ),
+        const Expanded(child: Divider(color: Color(0xFFDCE5EF), height: 1)),
+      ],
+    );
+  }
+}
+
+// GOOGLE BUTTON
+class _SignupGoogleButton extends StatelessWidget {
+  const _SignupGoogleButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: 53,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFDCE8F5), width: 1.2),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Image.asset(
+            'assets/images/icons/google.png',
+            width: 23,
+            height: 23,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(width: 12),
+          const Text(
+            'Continue with Google',
+            style: TextStyle(
+              color: Color(0xFF45617F),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              fontFamily: 'PlusJakartaSans',
+            ),
+          ),
         ],
-      );
+      ),
+    );
+  }
 }
