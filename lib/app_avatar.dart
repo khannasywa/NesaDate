@@ -182,13 +182,32 @@ const Map<String, String> maleProfilePhotos = {
   'Raka': 'assets/images/people/raka.jpg',
   'Fajar': 'assets/images/people/fajar.jpg',
 };
+
 const _orgAssets = <String, String>{
   'sre unesa': 'assets/images/orgs/sre.png',
+  'sre': 'assets/images/orgs/sre.png',
+
   'stopia': 'assets/images/orgs/stopia.png',
+
   'bem unesa': 'assets/images/orgs/bem.png',
+  'bem': 'assets/images/orgs/bem.png',
+
   'imami unesa': 'assets/images/orgs/imami.png',
-  'narasa': 'assets/images/orgs/narasa.png',
+  'imami': 'assets/images/orgs/imami.png',
+
+  'nabasa': 'assets/images/orgs/nabasa.png',
+
   'girl up': 'assets/images/orgs/girlup.png',
+  'girlup': 'assets/images/orgs/girlup.png',
+
+  'formasda': 'assets/images/orgs/formasda.jpg.png',
+  'himawari': 'assets/images/orgs/himawari.jpg.png',
+  'sasak': 'assets/images/orgs/sasak.png',
+  'image': 'assets/images/orgs/image.png',
+  'argabayu': 'assets/images/orgs/argabayu.png',
+  'gdgoc': 'assets/images/orgs/gdgoc.png',
+  'putra putri': 'assets/images/orgs/putra putri.png',
+  'uk3p': 'assets/images/orgs/uk3p.png',
 };
 
 String? assetForName(String name) =>

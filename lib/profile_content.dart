@@ -229,12 +229,10 @@ class _ProfileContentState extends State<ProfileContent> {
             onPressed: () {
               Navigator.pop(dialogContext);
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Fitur logout akan dihubungkan setelah halaman login tersedia.',
-                  ),
-                ),
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
               );
             },
             child: const Text(

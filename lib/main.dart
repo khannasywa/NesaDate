@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
+
 // Semua part harus ditulis sebelum deklarasi variabel atau class.
 part 'app_avatar.dart';
 part 'app_colors.dart';
@@ -39,6 +40,9 @@ part 'signup_screen.dart';
 part 'splash_screen.dart';
 part 'white_panel.dart';
 part 'chat_history.dart';
+part 'organization_directory.dart';
+part 'community_detail.dart';
+part 'community_channel.dart';
 
 // SATU SUMBER FOTO PROFIL UNTUK SELURUH APLIKASI
 final ValueNotifier<String?> currentProfilePhotoPath = ValueNotifier<String?>(

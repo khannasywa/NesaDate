@@ -107,8 +107,15 @@ class _ChatContentState extends State<ChatContent> {
     profileRevision.addListener(_onProfileChanged);
 
     ChatHistoryStore.actionsRevision.addListener(_onChatActionsChanged);
+    joinedCommunityChannels.addListener(_onJoinedChannelsChanged);
 
     _loadChatActions();
+    loadJoinedCommunityChannels();
+  }
+
+  void _onJoinedChannelsChanged() {
+    if (!mounted) return;
+    setState(() {});
   }
 
   void _onProfileChanged() {
@@ -133,8 +140,9 @@ class _ChatContentState extends State<ChatContent> {
     final favorites = <String>{};
     final blocked = <String>{};
 
-    // Membaca status semua personal chat dan grup.
+    // Status Favorite dan Block hanya berlaku untuk chat pribadi.
     for (final chat in chats) {
+      if (chat.channel) continue;
       final roomId = ChatHistoryStore.roomId(chat.name, chat.group);
 
       if (prefs.getBool('nesadate_favorite_$roomId') == true) {
@@ -158,6 +166,7 @@ class _ChatContentState extends State<ChatContent> {
   void dispose() {
     profileRevision.removeListener(_onProfileChanged);
     ChatHistoryStore.actionsRevision.removeListener(_onChatActionsChanged);
+    joinedCommunityChannels.removeListener(_onJoinedChannelsChanged);
 
     searchController.dispose();
 
@@ -218,26 +227,28 @@ class _ChatContentState extends State<ChatContent> {
       const _ChatData(name: 'Rei', message: 'Hai, salam kenal!', unread: 1),
     ];
 
-    final groups = <_ChatData>[
-      const _ChatData(
-        name: 'SRE Unesa',
-        message: 'Bima: Info WFC dongg',
-        unread: 9,
-        group: true,
-      ),
-      const _ChatData(
-        name: 'STOPIA',
-        message: 'Lia: Kumpul di Gazebo Teknik yaa!',
-        unread: 9,
-        group: true,
-      ),
-      const _ChatData(
-        name: 'BEM Unesa',
-        message: 'Devi: Ayoo rek nongkrong',
-        unread: 9,
-        group: true,
-      ),
-    ];
+    // Community Channels hanya menampilkan komunitas yang sudah diikuti.
+    final channels = joinedCommunityChannels.value
+        .map(findCommunityOrganization)
+        .whereType<OrganizationInfo>()
+        .map((organization) {
+          final name = organization.name.toLowerCase();
+          final preview = name == 'stopia'
+              ? 'Welcome to Stopia Channel!'
+              : name == 'nabasa'
+              ? 'Welcome to Nabasa!'
+              : name == 'imami'
+              ? 'Welcome to Imami!'
+              : 'Pengumuman terbaru dari admin';
+
+          return _ChatData(
+            name: organization.name,
+            message: preview,
+            channel: true,
+            organization: organization,
+          );
+        })
+        .toList();
     final mixedChats = <_ChatData>[];
 
     for (var i = 0; i < girls.length || i < boys.length; i++) {
@@ -250,11 +261,12 @@ class _ChatContentState extends State<ChatContent> {
       }
     }
 
-    final allChats = [...mixedChats, ...groups];
+    final allChats = [...channels, ...mixedChats];
 
     return allChats.map((chat) {
-      final roomId = ChatHistoryStore.roomId(chat.name, chat.group);
+      if (chat.channel) return chat;
 
+      final roomId = ChatHistoryStore.roomId(chat.name, chat.group);
       return chat.copyWith(
         favorite: favoriteRoomIds.contains(roomId),
         blocked: blockedRoomIds.contains(roomId),
@@ -268,10 +280,10 @@ class _ChatContentState extends State<ChatContent> {
   List<_ChatData> get filteredChats {
     List<_ChatData> result = chats;
 
-    if (selectedFilter == 'Group') {
-      result = result.where((chat) => chat.group).toList();
+    if (selectedFilter == 'Channel') {
+      result = result.where((chat) => chat.channel).toList();
     } else if (selectedFilter == 'Favorite') {
-      result = result.where((chat) => chat.favorite).toList();
+      result = result.where((chat) => chat.favorite && !chat.channel).toList();
     }
 
     if (searchQuery.isNotEmpty) {
@@ -375,6 +387,11 @@ class _ChatContentState extends State<ChatContent> {
   // ======================================================
 
   void _openChat(_ChatData chat) {
+    if (chat.channel && chat.organization != null) {
+      go(context, CommunityChannelScreen(organization: chat.organization!));
+      return;
+    }
+
     go(
       context,
       ChatRoomScreen(
@@ -420,9 +437,13 @@ class _ChatContentState extends State<ChatContent> {
                     padding: const EdgeInsets.symmetric(horizontal: 23),
                     child: Row(
                       children: [
-                        const Text(
-                          'Messages',
-                          style: TextStyle(
+                        Text(
+                          selectedFilter == 'Channel'
+                              ? 'Community Channels'
+                              : selectedFilter == 'Favorite'
+                              ? 'Favorites'
+                              : 'Messages',
+                          style: const TextStyle(
                             color: AppColors.navy,
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
@@ -612,7 +633,7 @@ class _ChatContentState extends State<ChatContent> {
   // ======================================================
 
   Widget _buildFilter() {
-    const filters = ['All', 'Group', 'Favorite'];
+    const filters = ['All', 'Channel', 'Favorite'];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -640,9 +661,9 @@ class _ChatContentState extends State<ChatContent> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (filter == 'Group')
+                      if (filter == 'Channel')
                         Icon(
-                          Icons.groups_rounded,
+                          Icons.campaign_rounded,
                           size: 15,
                           color: selected ? Colors.white : AppColors.navy,
                         ),
@@ -680,6 +701,14 @@ class _ChatContentState extends State<ChatContent> {
   // ======================================================
 
   Widget _buildEmptyState() {
+    final isChannelFilter = selectedFilter == 'Channel';
+    final title = isChannelFilter
+        ? 'No community channels yet'
+        : 'No conversations found';
+    final subtitle = isChannelFilter
+        ? 'Join a community to see its channel here'
+        : 'Try searching with another name';
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(bottom: 50),
@@ -693,8 +722,10 @@ class _ChatContentState extends State<ChatContent> {
                 color: Color(0xFFEAF3FC),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.chat_bubble_outline_rounded,
+              child: Icon(
+                isChannelFilter
+                    ? Icons.campaign_outlined
+                    : Icons.chat_bubble_outline_rounded,
                 color: AppColors.navy,
                 size: 34,
               ),
@@ -702,9 +733,10 @@ class _ChatContentState extends State<ChatContent> {
 
             const SizedBox(height: 15),
 
-            const Text(
-              'No conversations found',
-              style: TextStyle(
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
                 color: AppColors.navy,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -713,9 +745,10 @@ class _ChatContentState extends State<ChatContent> {
 
             const SizedBox(height: 5),
 
-            const Text(
-              'Try searching with another name',
-              style: TextStyle(color: Color(0xFF9AA9B8), fontSize: 11),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF9AA9B8), fontSize: 11),
             ),
           ],
         ),
@@ -733,6 +766,8 @@ class _ChatData {
   final String message;
   final int unread;
   final bool group;
+  final bool channel;
+  final OrganizationInfo? organization;
   final bool favorite;
   final bool blocked;
 
@@ -741,6 +776,8 @@ class _ChatData {
     required this.message,
     this.unread = 0,
     this.group = false,
+    this.channel = false,
+    this.organization,
     this.favorite = false,
     this.blocked = false,
   });
@@ -751,6 +788,8 @@ class _ChatData {
       message: message,
       unread: unread,
       group: group,
+      channel: channel,
+      organization: organization,
       favorite: favorite ?? this.favorite,
       blocked: blocked ?? this.blocked,
     );
@@ -1817,6 +1856,28 @@ class _ChatListTile extends StatelessWidget {
                           ),
                         ),
 
+                        if (chat.channel) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEAF3FF),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: const Text(
+                              'CHANNEL',
+                              style: TextStyle(
+                                color: AppColors.navy,
+                                fontSize: 7,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ],
                         if (chat.favorite) ...[
                           const SizedBox(width: 5),
                           const Icon(
@@ -1833,6 +1894,8 @@ class _ChatListTile extends StatelessWidget {
                     Text(
                       chat.blocked
                           ? 'Kontak diblokir · Ketuk untuk mengelola'
+                          : chat.channel
+                          ? 'Pengumuman dari admin · ${chat.message}'
                           : chat.message,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1895,6 +1958,35 @@ class _ChatListTile extends StatelessWidget {
   }
 
   Widget _buildAvatar() {
+    if (chat.channel && chat.organization != null) {
+      final organization = chat.organization!;
+      final colors = organization.colors.length >= 2
+          ? organization.colors
+          : const [AppColors.blue, AppColors.navy];
+
+      return Container(
+        width: 53,
+        height: 53,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            colors: colors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          organization.name.isEmpty ? '?' : organization.name[0].toUpperCase(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      );
+    }
+
     if (chat.group) {
       final asset = orgAssetFor(chat.name);
 
