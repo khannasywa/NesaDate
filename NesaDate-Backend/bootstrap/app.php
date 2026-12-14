@@ -15,6 +15,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+
+        // API-only app: there is no web `login` route to redirect guests
+        // to. Returning null for API/JSON requests lets the exception
+        // handler render the default 401 JSON response instead of
+        // failing with RouteNotFoundException (500) for requests that do
+        // not send `Accept: application/json` (e.g. media fetches).
+        $middleware->redirectGuestsTo(
+            fn (Request $request): ?string => $request->is('api/*') || $request->expectsJson()
+                ? null
+                : '/',
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
