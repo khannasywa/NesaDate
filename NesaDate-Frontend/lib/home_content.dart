@@ -1,7 +1,29 @@
 part of 'main.dart';
 
-class HomeContent extends StatelessWidget {
+class HomeContent extends StatefulWidget {
   const HomeContent({super.key});
+
+  @override
+  State<HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<HomeContent> {
+  int _unreadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUnreadCount();
+  }
+
+  Future<void> _loadUnreadCount() async {
+    try {
+      final count = await notificationService.unreadCount();
+      if (mounted) setState(() => _unreadCount = count);
+    } catch (_) {
+      // Badge is best-effort; keep the last known count.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,15 +75,55 @@ class HomeContent extends StatelessWidget {
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: () => go(context, const NotificationScreen()),
-                      child: const SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Icon(
-                          Icons.notifications_none_rounded,
-                          color: AppColors.navy,
-                          size: 23,
-                        ),
+                      onTap: () async {
+                        await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const NotificationScreen(),
+                          ),
+                        );
+                        _loadUnreadCount();
+                      },
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: Icon(
+                              Icons.notifications_none_rounded,
+                              color: AppColors.navy,
+                              size: 23,
+                            ),
+                          ),
+                          if (_unreadCount > 0)
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minWidth: 18,
+                                  minHeight: 18,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFE05252),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    _unreadCount > 99 ? '99+' : '$_unreadCount',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),

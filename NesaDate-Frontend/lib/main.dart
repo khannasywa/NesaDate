@@ -11,11 +11,13 @@ import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/network/api_exception.dart';
 import 'core/storage/token_storage.dart';
+import 'models/app_notification.dart';
 import 'models/app_user.dart';
 import 'models/profile_data.dart';
 import 'models/public_profile.dart';
 import 'models/social_models.dart';
 import 'services/auth_service.dart';
+import 'services/notification_service.dart';
 import 'services/profile_service.dart';
 import 'services/session_controller.dart';
 import 'services/social_service.dart';
@@ -74,6 +76,7 @@ final ApiClient apiClient = ApiClient(
 final AuthService authService = AuthService(apiClient);
 final ProfileService profileService = ProfileService(apiClient);
 final SocialService socialService = SocialService(apiClient);
+final NotificationService notificationService = NotificationService(apiClient);
 final SessionController sessionController = _createSessionController();
 
 SessionController _createSessionController() {
