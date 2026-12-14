@@ -8,52 +8,110 @@ final ValueNotifier<int> likesYouLikedBackRevision = ValueNotifier<int>(0);
 // LIKES CONTENT
 // ======================================================
 
-class LikesContent extends StatelessWidget {
+class LikesContent extends StatefulWidget {
   const LikesContent({super.key});
+
+  @override
+  State<LikesContent> createState() => _LikesContentState();
+}
+
+class _LikesContentState extends State<LikesContent> {
+  List<LikeEntry> _received = const [];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReceived();
+  }
+
+  Future<void> _loadReceived() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final result = await socialService.receivedLikes(perPage: 50);
+      if (!mounted) return;
+      setState(() {
+        _received = result.items;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error is ApiException
+            ? error.message
+            : 'Tidak dapat memuat likes. Coba lagi.';
+      });
+    }
+  }
+
+  List<_LikeItem> _toItems(Iterable<LikeEntry> entries) {
+    return entries.map((entry) {
+      final name = entry.user?.nickname ?? 'Pengguna';
+      return _LikeItem(
+        name,
+        entry.likedBack ? 'You matched with $name' : 'liked your Photo',
+        matched: entry.likedBack,
+        userId: entry.userId,
+        profile: entry.user,
+      );
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
       valueListenable: profileRevision,
       builder: (context, revision, child) {
-        // Likes dari semua gender digabung.
+        if (_loading) {
+          return const Scaffold(
+            backgroundColor: Color(0xFFF7FAFF),
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
 
-        const last7 = <_LikeItem>[
-          _LikeItem('Rey', 'and two other liked your Photo'),
-          _LikeItem('Cika', 'You matched with Cika', matched: true),
-          _LikeItem('Lisa', 'and two other liked your Photo'),
-          _LikeItem('Intan', 'liked your Photo'),
-          _LikeItem('Putri', 'liked your Photo'),
-          _LikeItem('Yuna', 'and two other liked your Photo'),
-          _LikeItem('Zahra', 'and two other liked your Photo'),
-          _LikeItem('Naomi', 'You matched with Naomi', matched: true),
-          _LikeItem('Nathan', 'and two other liked your Photo'),
-          _LikeItem('Elvano', 'You matched with Elvano', matched: true),
-          _LikeItem('Rafka', 'liked your Photo'),
-          _LikeItem('Alvaro', 'liked your Photo'),
-          _LikeItem('Arsen', 'liked your Photo'),
-          _LikeItem('Keanu', 'You matched with Keanu', matched: true),
-          _LikeItem('Naufal', 'liked your Photo'),
-          _LikeItem('Rayhan', 'liked your Photo'),
-        ];
+        if (_error != null && _received.isEmpty) {
+          return Scaffold(
+            backgroundColor: const Color(0xFFF7FAFF),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _loadReceived,
+                    child: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
 
-        const last14 = <_LikeItem>[
-          _LikeItem('Luna', 'and two other liked your Photo'),
-          _LikeItem('Reva', 'You matched with Reva', matched: true),
-          _LikeItem('Yukii', 'You matched with yukii', matched: true),
-          _LikeItem('Vanessha', 'liked your Photo'),
-          _LikeItem('Farel', 'liked your Photo'),
-          _LikeItem('Davin', 'You matched with Davin', matched: true),
-          _LikeItem('Rafael', 'liked your Photo'),
-          _LikeItem('Adrian', 'liked your Photo'),
-          _LikeItem('Zayyan', 'You matched with Zayyan', matched: true),
-          _LikeItem('Axcel', 'liked your Photo'),
-          _LikeItem('Revan', 'liked your Photo'),
-        ];
+        final now = DateTime.now();
+        final cutoff = now.subtract(const Duration(days: 7));
+        final last7 = _toItems(
+          _received.where(
+            (entry) =>
+                entry.createdAt == null || entry.createdAt!.isAfter(cutoff),
+          ),
+        );
+        final last14 = _toItems(
+          _received.where(
+            (entry) =>
+                entry.createdAt != null && !entry.createdAt!.isAfter(cutoff),
+          ),
+        );
 
         final data = <String, List<_LikeItem>>{
-          'Last 7 days': last7,
-          'Last 14 days': last14,
+          if (last7.isNotEmpty) 'Last 7 days': last7,
+          if (last14.isNotEmpty) 'Last 14 days': last14,
         };
 
         return Scaffold(
@@ -115,6 +173,13 @@ class LikesContent extends StatelessWidget {
                     key: ValueKey(revision),
                     padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
                     children: [
+                      if (data.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 48),
+                          child: Center(
+                            child: Text('Belum ada yang menyukai kamu.'),
+                          ),
+                        ),
                       for (final entry in data.entries) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(2, 15, 2, 12),
@@ -160,7 +225,17 @@ class LikesContent extends StatelessWidget {
                           ),
                         ),
 
-                        for (final item in entry.value) _LikeTile(item: item),
+                        for (final item in entry.value)
+                          GestureDetector(
+                            onTap: item.profile == null
+                                ? null
+                                : () => showPublicProfileDetail(
+                                    context,
+                                    item.profile!,
+                                    onBlocked: _loadReceived,
+                                  ),
+                            child: _LikeTile(item: item),
+                          ),
                       ],
                     ],
                   ),
@@ -182,8 +257,16 @@ class _LikeItem {
   final String name;
   final String subtitle;
   final bool matched;
+  final int? userId;
+  final PublicProfileData? profile;
 
-  const _LikeItem(this.name, this.subtitle, {this.matched = false});
+  const _LikeItem(
+    this.name,
+    this.subtitle, {
+    this.matched = false,
+    this.userId,
+    this.profile,
+  });
 }
 
 // ======================================================
@@ -309,14 +392,46 @@ class _LikeTile extends StatelessWidget {
                   width: item.matched ? 76 : 82,
                   height: 30,
                   child: FilledButton(
-                    onPressed: () {
+                    onPressed: () async {
                       if (item.matched) {
                         go(context, ChatRoomScreen(name: item.name));
-                      } else {
+                        return;
+                      }
+
+                      final messenger = ScaffoldMessenger.of(context);
+                      final userId = item.userId;
+                      if (userId == null) {
+                        likesYouLikedBackNames.add(item.name);
+                        likesYouLikedBackRevision.value++;
+                        go(context, MatchedScreen(matchedName: item.name));
+                        return;
+                      }
+
+                      try {
+                        final result = await socialService.likeUser(userId);
                         likesYouLikedBackNames.add(item.name);
                         likesYouLikedBackRevision.value++;
 
-                        go(context, MatchedScreen(matchedName: item.name));
+                        if (!context.mounted) return;
+                        if (result.matched) {
+                          go(context, MatchedScreen(matchedName: item.name));
+                        } else {
+                          messenger.showSnackBar(
+                            const SnackBar(content: Text('Suka terkirim.')),
+                          );
+                        }
+                      } on ApiException catch (error) {
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(error.message)),
+                        );
+                      } catch (_) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Tidak dapat mengirim suka. Coba lagi.',
+                            ),
+                          ),
+                        );
                       }
                     },
                     style: FilledButton.styleFrom(

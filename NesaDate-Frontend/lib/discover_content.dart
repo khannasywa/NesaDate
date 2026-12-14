@@ -415,10 +415,152 @@ class DiscoverContent extends StatefulWidget {
 class _DiscoverContentState extends State<DiscoverContent> {
   int person = 0;
 
+  List<PublicProfileData> _profiles = const [];
+  bool _loading = true;
+  bool _loadingMore = false;
+  String? _error;
+  int _page = 1;
+  int _lastPage = 1;
+  final Set<int> _likedIds = {};
+
   @override
   void initState() {
     super.initState();
     profileRevision.addListener(_onProfileChanged);
+    _loadDiscover();
+  }
+
+  Future<void> _loadDiscover({bool append = false}) async {
+    if (!append) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    } else {
+      if (_loadingMore || _page >= _lastPage) return;
+      _loadingMore = true;
+    }
+
+    try {
+      final result = await socialService.discover(
+        page: append ? _page + 1 : 1,
+        perPage: 15,
+      );
+      if (!mounted) return;
+
+      final visible = result.items
+          .where((profile) => !profile.profileHidden)
+          .toList();
+      setState(() {
+        _loading = false;
+        _loadingMore = false;
+        _error = null;
+        _page = result.currentPage;
+        _lastPage = result.lastPage;
+        if (append) {
+          final knownIds = _profiles.map((p) => p.userId).toSet();
+          _profiles = [
+            ..._profiles,
+            ...visible.where((p) => !knownIds.contains(p.userId)),
+          ];
+        } else {
+          _profiles = visible;
+          person = 0;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadingMore = false;
+        if (_profiles.isEmpty) {
+          _error = error is ApiException
+              ? error.message
+              : 'Tidak dapat memuat Discover. Coba lagi.';
+        }
+      });
+    }
+  }
+
+  void _advance() {
+    setState(() => person++);
+    final currentPeople = people;
+    if (currentPeople.isNotEmpty &&
+        person >= currentPeople.length - 2 &&
+        _page < _lastPage) {
+      _loadDiscover(append: true);
+    }
+  }
+
+  PublicProfileData? get _currentProfile {
+    if (_profiles.isEmpty) return null;
+    return _profiles[person % _profiles.length];
+  }
+
+  void _openDetail() {
+    final profile = _currentProfile;
+    if (profile == null) return;
+    showPublicProfileDetail(
+      context,
+      profile,
+      onBlocked: () {
+        if (!mounted) return;
+        setState(() {
+          _profiles = _profiles
+              .where((candidate) => candidate.userId != profile.userId)
+              .toList();
+          if (_profiles.isNotEmpty && person >= _profiles.length) {
+            person = 0;
+          }
+        });
+      },
+    );
+  }
+
+  Future<void> _likeCurrent() async {
+    final profile = _currentProfile;
+    if (profile == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (_likedIds.contains(profile.userId)) {
+      messenger.showSnackBar(const SnackBar(content: Text('Sudah disukai.')));
+      _advance();
+      return;
+    }
+
+    try {
+      final result = await socialService.likeUser(profile.userId);
+      _likedIds.add(profile.userId);
+
+      final likedPerson = (
+        profile.displayName,
+        profile.locationLabel,
+        profile.campusName ?? '',
+      );
+      final alreadyLiked = sentDiscoverLikes.any(
+        (item) => item.$1 == likedPerson.$1,
+      );
+      if (!alreadyLiked) {
+        sentDiscoverLikes.add(likedPerson);
+        sentDiscoverLikesRevision.value++;
+      }
+
+      if (!mounted) return;
+      if (result.matched) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Match! Kalian saling menyukai.')),
+        );
+      }
+      _advance();
+      go(context, LikeSentScreen(person: likedPerson));
+    } on ApiException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Tidak dapat mengirim suka. Coba lagi.')),
+      );
+    }
   }
 
   void _onProfileChanged() {
@@ -436,53 +578,40 @@ class _DiscoverContentState extends State<DiscoverContent> {
   }
 
   List<(String, String, String)> get people {
-    final preference = AppState.connectionPreference;
-
-    final boys = <(String, String, String)>[
-      ('Evan, 20', 'Surabaya, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Elvano, 21', 'Sidoarjo, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Rafka, 20', 'Malang, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Alvaro, 21', 'Surabaya, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Arsen, 20', 'Gresik, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Keanu, 22', 'Surabaya, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Naufal, 20', 'Sidoarjo, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Rayhan, 21', 'Malang, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Farel, 20', 'Mojokerto, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Davin, 21', 'Surabaya, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Rafael, 22', 'Gresik, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Adrian, 20', 'Sidoarjo, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Zayyan, 21', 'Surabaya, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Axcel, 20', 'Malang, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Revan, 21', 'Surabaya, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-    ];
-    final girls = <(String, String, String)>[
-      ('Nabila, 21', 'Cimahi, Jawa Barat', 'UNESA Kampus 1 Ketintang'),
-      ('Juliana, 20', 'Bandung, Jawa Barat', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Aurel, 19', 'Surabaya, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Keisha, 20', 'Malang, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Anindya, 21', 'Sidoarjo, Jawa Timur', 'UNESA Kampus 1 Ketintang'),
-      ('Celine, 19', 'Gresik, Jawa Timur', 'UNESA Kampus 3 Moestopo'),
-      ('Safira, 20', 'Yogyakarta, DI Yogyakarta', 'UNESA Kampus 2 Lidah Wetan'),
-      ('Nadine, 21', 'Semarang, Jawa Tengah', 'UNESA Kampus 1 Ketintang'),
-      ('Clarissa, 20', 'Malang, Jawa Timur', 'UNESA Kampus 3 Moestopo'),
-      ('Tiara, 19', 'Mojokerto, Jawa Timur', 'UNESA Kampus 2 Lidah Wetan'),
-    ];
-
-    if (preference == 'Boy') {
-      return boys;
-    }
-
-    if (preference == 'Girl') {
-      return girls;
-    }
-
-    return [...boys, ...girls];
+    return _profiles
+        .map(
+          (profile) => (
+            profile.displayName,
+            profile.locationLabel,
+            profile.campusName ?? '',
+          ),
+        )
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final currentPeople = people;
+
     if (currentPeople.isEmpty) {
+      if (_loading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (_error != null) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () => _loadDiscover(),
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        );
+      }
       return const Center(child: Text('Belum ada profil tersedia'));
     }
     final data = currentPeople[person % currentPeople.length];
@@ -619,13 +748,16 @@ class _DiscoverContentState extends State<DiscoverContent> {
                                           CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Text(
-                                          data.$1,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 32,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.4,
+                                        GestureDetector(
+                                          onTap: _openDetail,
+                                          child: Text(
+                                            data.$1,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 32,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.4,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -680,27 +812,9 @@ class _DiscoverContentState extends State<DiscoverContent> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _action(
-                        Icons.close_rounded,
-                        () => setState(() => person++),
-                      ),
+                      _action(Icons.close_rounded, _advance),
 
-                      _action(Icons.favorite_rounded, () {
-                        final likedPerson = data;
-
-                        final alreadyLiked = sentDiscoverLikes.any(
-                          (item) => item.$1 == likedPerson.$1,
-                        );
-
-                        if (!alreadyLiked) {
-                          sentDiscoverLikes.add(likedPerson);
-                          sentDiscoverLikesRevision.value++;
-                        }
-
-                        setState(() => person++);
-
-                        go(context, LikeSentScreen(person: likedPerson));
-                      }),
+                      _action(Icons.favorite_rounded, _likeCurrent),
                     ],
                   ),
                 ),

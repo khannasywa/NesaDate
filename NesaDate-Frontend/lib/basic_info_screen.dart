@@ -34,7 +34,24 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
     super.dispose();
   }
 
+  bool _saving = false;
+
+  String? _serverGender(String? local) => switch (local) {
+    'Boy' || 'male' => 'male',
+    'Girl' || 'female' => 'female',
+    _ => null,
+  };
+
+  String? _serverPreference(String? local) => switch (local) {
+    'Boy' || 'male' => 'male',
+    'Girl' || 'female' => 'female',
+    'Both' || 'Everyone' || 'everyone' => 'everyone',
+    _ => null,
+  };
+
   Future<bool> _save() async {
+    if (_saving) return false;
+
     final nickname = _nickname.text.trim();
     final ageText = _age.text.trim();
     final parsedAge = int.tryParse(ageText);
@@ -55,14 +72,53 @@ class _BasicInfoScreenState extends State<BasicInfoScreen> {
       return false;
     }
 
-    AppState.nickname = nickname;
-    AppState.age = ageText;
-    AppState.gender = gender!;
-    AppState.connectionPreference = interest!;
+    setState(() => _saving = true);
+    try {
+      final updated = await profileService.updateProfile({
+        'nickname': nickname,
+        'age': parsedAge,
+        'gender': _serverGender(gender),
+        'connection_preference': _serverPreference(interest),
+      });
+      await AppState.applyProfileData(updated);
+      return true;
+    } on ApiException catch (error) {
+      if (!mounted) return false;
 
-    await AppState.saveProfile();
+      if (error.isValidation) {
+        final details = error.fieldErrors.values
+            .expand((messages) => messages)
+            .join(' ');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(details.isNotEmpty ? details : error.message),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return false;
+      }
 
-    return true;
+      // Network/server failure: keep the entered values locally so the
+      // onboarding flow is not blocked, and warn that sync failed.
+      AppState.nickname = nickname;
+      AppState.age = ageText;
+      AppState.gender = gender!;
+      AppState.connectionPreference = interest!;
+      await AppState.saveProfile();
+
+      if (!mounted) return true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tersimpan lokal. Sinkronisasi server gagal, coba lagi nanti.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return true;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _next() async {

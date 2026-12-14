@@ -7,6 +7,19 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
+import 'core/config/app_config.dart';
+import 'core/network/api_client.dart';
+import 'core/network/api_exception.dart';
+import 'core/storage/token_storage.dart';
+import 'models/app_user.dart';
+import 'models/profile_data.dart';
+import 'models/public_profile.dart';
+import 'models/social_models.dart';
+import 'services/auth_service.dart';
+import 'services/profile_service.dart';
+import 'services/session_controller.dart';
+import 'services/social_service.dart';
+
 // Semua part harus ditulis sebelum deklarasi variabel atau class.
 part 'app_avatar.dart';
 part 'app_colors.dart';
@@ -37,6 +50,7 @@ part 'person_card.dart';
 part 'photo_profile_screen.dart';
 part 'profile_content.dart';
 part 'signup_screen.dart';
+part 'social_profile_detail.dart';
 part 'splash_screen.dart';
 part 'white_panel.dart';
 part 'chat_history.dart';
@@ -51,6 +65,27 @@ final ValueNotifier<String?> currentProfilePhotoPath = ValueNotifier<String?>(
 // Sumber foto profil yang digunakan bersama oleh Profile dan Chat.
 final ValueNotifier<Uint8List?> profilePhotoNotifier =
     ValueNotifier<Uint8List?>(AppState.photoBytes);
+
+final TokenStorage tokenStorage = SecureTokenStorage();
+final ApiClient apiClient = ApiClient(
+  tokenStorage: tokenStorage,
+  baseUrl: AppConfig.apiBaseUrl,
+);
+final AuthService authService = AuthService(apiClient);
+final ProfileService profileService = ProfileService(apiClient);
+final SocialService socialService = SocialService(apiClient);
+final SessionController sessionController = _createSessionController();
+
+SessionController _createSessionController() {
+  final controller = SessionController(
+    authService,
+    tokenStorage,
+    onSessionCleared: AppState.clearLocalProfile,
+    onUserLoaded: AppState.applyServerProfile,
+  );
+  apiClient.onUnauthorized = controller.handleUnauthorized;
+  return controller;
+}
 
 void main() => runApp(const NesaDateApp());
 

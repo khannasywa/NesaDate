@@ -11,6 +11,7 @@ class _PhotoProfileScreenState extends State<PhotoProfileScreen> {
   final ImagePicker _picker = ImagePicker();
 
   Uint8List? _bytes;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -45,14 +46,67 @@ class _PhotoProfileScreenState extends State<PhotoProfileScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+
     AppState.photoBytes = _bytes;
 
     if (_bytes != null) {
       AppState.photoAsset = null;
     }
 
-    // Simpan foto secara permanen
+    // Simpan foto secara permanen (lokal dulu, tidak pernah hilang).
     await AppState.saveProfile();
+
+    if (!mounted) return;
+
+    try {
+      // Final onboarding step: the backend only stamps
+      // profile_completed_at when this endpoint is called with a complete
+      // profile; login routing relies on that timestamp.
+      final completed = await profileService.completeOnboarding();
+      await AppState.applyProfileData(completed);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      if (error.isValidation) {
+        final details = error.fieldErrors.entries
+            .map((entry) => '${entry.key}: ${entry.value.join(' ')}')
+            .join('\n');
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Profil belum lengkap'),
+            content: SingleChildScrollView(
+              child: Text(
+                details.isNotEmpty ? details : error.message,
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Kembali'),
+              ),
+            ],
+          ),
+        );
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+
+      // Network/server failure: local profile (incl. photo) is already
+      // saved; warn and continue instead of trapping the user here.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Profil tersimpan lokal. Penyelesaian onboarding di server gagal, coba lagi nanti.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
 
     if (!mounted) return;
 

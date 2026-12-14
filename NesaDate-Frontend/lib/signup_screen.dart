@@ -16,6 +16,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -26,14 +27,38 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _register() {
-    if (_formKey.currentState?.validate() ?? false) {
-      AppState.nickname = _name.text.trim();
+  Future<void> _register() async {
+    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
 
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const BasicInfoScreen()),
-        (route) => false,
+    setState(() => _busy = true);
+    try {
+      // Backend registration returns no token; the user logs in next.
+      // Password must be at least 8 characters (backend rule).
+      await sessionController.register(
+        name: _name.text.trim(),
+        email: _email.text.trim().toLowerCase(),
+        password: _password.text,
+        passwordConfirmation: _confirm.text,
       );
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Registrasi berhasil. Silakan login dan verifikasi email kamu.',
+          ),
+        ),
+      );
+      _goToLogin();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : 'Registrasi gagal. Silakan coba lagi.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -191,8 +216,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             return 'Password wajib diisi';
                           }
 
-                          if (v.length < 6) {
-                            return 'Password minimal 6 karakter';
+                          if (v.length < 8) {
+                            return 'Password minimal 8 karakter';
                           }
 
                           return null;
@@ -238,7 +263,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                       // SIGN UP BUTTON
                       NDButton(
-                        'Sign up',
+                        _busy ? 'Memproses…' : 'Sign up',
                         onTap: _register,
                         height: 53,
                         textSize: 14,

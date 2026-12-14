@@ -34,6 +34,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String _gender = 'Girl';
   String _preference = 'Boy';
   String _campus = 'Unesa Kampus 1, Ketintang';
+  List<CampusRef> _serverCampuses = const [];
+  int? _selectedCampusId;
+
+  List<String> get _displayCampuses => _serverCampuses.isNotEmpty
+      ? _serverCampuses.map((c) => c.name).toList()
+      : _campusOptions;
   final List<String> _hobbyOptions = const [
     'Music',
     'Movies & Series',
@@ -77,6 +83,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     _photoBytes = AppState.photoBytes;
     _selectedHobbies = AppState.interests.toSet();
+    _selectedCampusId = AppState.campusId;
+
+    _loadCampuses();
+  }
+
+  Future<void> _loadCampuses() async {
+    try {
+      final campuses = await profileService.getCampuses();
+      if (!mounted || campuses.isEmpty) return;
+
+      setState(() {
+        _serverCampuses = campuses;
+        CampusRef? match;
+        if (AppState.campusId != null) {
+          final byId = campuses.where((c) => c.id == AppState.campusId);
+          if (byId.isNotEmpty) match = byId.first;
+        }
+        match ??= campuses.where((c) => c.name == _campus).firstOrNull;
+        if (match != null) {
+          _campus = match.name;
+          _selectedCampusId = match.id;
+        }
+      });
+    } catch (_) {
+      // Keep the local campus list; saving then omits campus_id.
+    }
   }
 
   Future<void> _pickProfilePhoto() async {
@@ -130,18 +162,77 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() => _saving = true);
 
-    try {
+    String? serverGender(String local) => switch (local) {
+      'Boy' || 'male' => 'male',
+      'Girl' || 'female' => 'female',
+      _ => null,
+    };
+
+    String? serverPreference(String local) => switch (local) {
+      'Boy' || 'male' => 'male',
+      'Girl' || 'female' => 'female',
+      'Both' || 'Everyone' || 'everyone' => 'everyone',
+      _ => null,
+    };
+
+    void saveLocalProfile() {
       AppState.nickname = name;
       AppState.age = age;
       AppState.gender = _gender;
       AppState.connectionPreference = _preference;
-
       AppState.campus = _campus;
+      AppState.campusId = _selectedCampusId;
       AppState.faculty = _faculty.text.trim();
       AppState.program = _program.text.trim();
       AppState.interests = _hobbyOptions
           .where((hobby) => _selectedHobbies.contains(hobby))
           .toList();
+      AppState.photoBytes = _photoBytes;
+      AppState.photoAsset = null;
+    }
+
+    try {
+      // Server profile fields. campus_id is sent only when the selection
+      // resolved to a real server campus (never guessed from local names);
+      // avatar upload does not exist on the backend, so the photo remains
+      // local-only.
+      final payload = <String, dynamic>{
+        'nickname': name,
+        'age': parsedAge,
+        'faculty': _faculty.text.trim().isEmpty ? null : _faculty.text.trim(),
+        'study_program': _program.text.trim().isEmpty
+            ? null
+            : _program.text.trim(),
+      };
+      final mappedGender = serverGender(_gender);
+      if (mappedGender != null) payload['gender'] = mappedGender;
+      final mappedPreference = serverPreference(_preference);
+      if (mappedPreference != null) {
+        payload['connection_preference'] = mappedPreference;
+      }
+      if (_selectedCampusId != null) {
+        payload['campus_id'] = _selectedCampusId;
+      }
+
+      final updated = await profileService.updateProfile(payload);
+      await AppState.applyProfileData(updated);
+
+      // Interests sync is best-effort on top of the profile update.
+      try {
+        final refs = await profileService.getInterests();
+        final ids = refs
+            .where((ref) => _selectedHobbies.contains(ref.name))
+            .map((ref) => ref.id)
+            .toList();
+        final afterInterests = await profileService.updateInterests(ids);
+        await AppState.applyProfileData(afterInterests);
+      } catch (_) {
+        AppState.interests = _hobbyOptions
+            .where((hobby) => _selectedHobbies.contains(hobby))
+            .toList();
+      }
+
+      AppState.campus = _campus;
       AppState.photoBytes = _photoBytes;
       AppState.photoAsset = null;
 
@@ -153,11 +244,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (!mounted) return;
 
       Navigator.pop(context);
-    } catch (e) {
+    } on ApiException catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal menyimpan profil: $e')));
+      if (error.isValidation) {
+        final details = error.fieldErrors.values
+            .expand((messages) => messages)
+            .join(' ');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              details.isNotEmpty
+                  ? details
+                  : 'Gagal menyimpan profil: ${error.message}',
+            ),
+          ),
+        );
+        return;
+      }
+
+      // Network/server failure: persist locally, never wipe the edits.
+      saveLocalProfile();
+      await AppState.saveProfile();
+      profilePhotoNotifier.value = AppState.photoBytes;
+      profileRevision.value++;
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tersimpan lokal. Sinkronisasi server gagal, coba lagi nanti.',
+          ),
+        ),
+      );
+      Navigator.pop(context);
     } finally {
       if (mounted) {
         setState(() => _saving = false);
@@ -505,7 +625,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           isExpanded: true,
           borderRadius: BorderRadius.circular(15),
           icon: Icon(Icons.keyboard_arrow_down_rounded, color: _blue),
-          items: _campusOptions.map((campus) {
+          items: _displayCampuses.map((campus) {
             return DropdownMenuItem<String>(
               value: campus,
               child: Text(
@@ -521,7 +641,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           }).toList(),
           onChanged: (value) {
             if (value != null) {
-              setState(() => _campus = value);
+              setState(() {
+                _campus = value;
+                _selectedCampusId = _serverCampuses
+                    .where((c) => c.name == value)
+                    .map((c) => c.id)
+                    .firstOrNull;
+              });
             }
           },
         ),

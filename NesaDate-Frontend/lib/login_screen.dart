@@ -13,6 +13,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
 
   bool _obscure = true;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -21,12 +22,85 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
-    if (_formKey.currentState?.validate() ?? false) {
+  Future<void> _login() async {
+    if (_busy || !(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _busy = true);
+    try {
+      final user = await sessionController.login(
+        _email.text.trim(),
+        _password.text,
+      );
+      if (!mounted) return;
+
+      if (!user.isEmailVerified) {
+        final resend = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Verifikasi email'),
+            content: const Text(
+              'Email kamu belum terverifikasi. Kirim ulang tautan verifikasi?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Nanti'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Kirim ulang'),
+              ),
+            ],
+          ),
+        );
+        if (resend == true) {
+          try {
+            await sessionController.resendVerification();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Tautan verifikasi dikirim ulang. Cek email kamu.',
+                  ),
+                ),
+              );
+            }
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Gagal mengirim ulang verifikasi.'),
+                ),
+              );
+            }
+          }
+        }
+      }
+
+      if (!mounted) return;
+
+      // Returning users with a completed onboarding profile go straight to
+      // the main shell; only incomplete profiles continue onboarding.
+      final profileCompletedAt = user.profile?['profile_completed_at'];
+      final hasCompletedProfile =
+          profileCompletedAt != null &&
+          profileCompletedAt.toString().isNotEmpty;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const BasicInfoScreen()),
+        MaterialPageRoute(
+          builder: (_) =>
+              hasCompletedProfile ? const MainShell() : const BasicInfoScreen(),
+        ),
         (route) => false,
       );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is ApiException
+          ? error.message
+          : 'Login gagal. Silakan coba lagi.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -160,7 +234,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                                   // LOGIN BUTTON
                                   NDButton(
-                                    'Login',
+                                    _busy ? 'Memproses…' : 'Login',
                                     onTap: _login,
                                     height: 53,
                                     textSize: 14,

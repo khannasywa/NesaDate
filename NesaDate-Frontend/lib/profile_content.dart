@@ -57,6 +57,18 @@ class _ProfileContentState extends State<ProfileContent> {
     profilePhotoNotifier.addListener(_onProfileChanged);
 
     _loadBlockedAccounts();
+    _refreshProfileFromServer();
+  }
+
+  /// Refresh the displayed profile from the server (source of truth).
+  /// Failures keep the existing local profile untouched.
+  Future<void> _refreshProfileFromServer() async {
+    try {
+      final profile = await profileService.fetchProfile();
+      await AppState.applyProfileData(profile);
+    } catch (_) {
+      // Offline/server error: local profile stays as-is.
+    }
   }
 
   void _onProfileChanged() {
@@ -226,11 +238,13 @@ class _ProfileContentState extends State<ProfileContent> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
+              final navigator = Navigator.of(context);
               Navigator.pop(dialogContext);
 
-              Navigator.pushAndRemoveUntil(
-                context,
+              await sessionController.logout();
+
+              navigator.pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
                 (route) => false,
               );

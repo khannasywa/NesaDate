@@ -9,6 +9,7 @@ class AppState {
   static String connectionPreference = '';
 
   static String campus = '';
+  static int? campusId;
   static String faculty = '';
   static String program = '';
   static String year = '';
@@ -17,6 +18,98 @@ class AppState {
 
   static String? photoAsset;
   static Uint8List? photoBytes;
+
+  /// Wipe locally cached profile data (incl. the Base64 photo) so a
+  /// previous account's data can never surface after logout/account switch.
+  /// Non-sensitive preferences outside `profile_*` are left untouched.
+  static Future<void> clearLocalProfile() async {
+    final prefs = await SharedPreferences.getInstance();
+    const keys = [
+      'profile_nickname',
+      'profile_age',
+      'profile_gender',
+      'profile_connection_preference',
+      'profile_campus',
+      'profile_campus_id',
+      'profile_faculty',
+      'profile_program',
+      'profile_year',
+      'profile_interests',
+      'profile_photo_asset',
+      'profile_photo_bytes',
+    ];
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
+
+    nickname = '';
+    age = '';
+    gender = '';
+    connectionPreference = '';
+    campus = '';
+    campusId = null;
+    faculty = '';
+    program = '';
+    year = '';
+    interests = [];
+    photoAsset = null;
+    photoBytes = null;
+
+    profilePhotoNotifier.value = null;
+    currentProfilePhotoPath.value = null;
+    profileRevision.value++;
+  }
+
+  /// Apply the server profile (from `GET /user` / login response) into the
+  /// local UI state using the app's existing display conventions
+  /// (`Boy`/`Girl`/`Both`), then persist it locally. The local photo is
+  /// left untouched: the backend has no avatar upload/read endpoint yet.
+  static Future<void> applyServerProfile(AppUser user) async {
+    final profile = user.profile;
+
+    if (profile == null) {
+      nickname = user.name;
+      await saveProfile();
+      return;
+    }
+
+    await applyProfileData(ProfileData.fromJson(profile));
+  }
+
+  /// Apply a server `ProfileData` (from `/profile` endpoints) into the
+  /// local UI state using the app's existing display conventions
+  /// (`Boy`/`Girl`/`Both`), then persist it locally. The local photo is
+  /// left untouched: the backend has no avatar upload/read endpoint yet.
+  static Future<void> applyProfileData(ProfileData data) async {
+    String localGender(String? value) => switch (value) {
+      'male' => 'Boy',
+      'female' => 'Girl',
+      final other => other ?? '',
+    };
+
+    String localPreference(String? value) => switch (value) {
+      'male' => 'Boy',
+      'female' => 'Girl',
+      'everyone' => 'Both',
+      final other => other ?? '',
+    };
+
+    nickname = data.nickname ?? nickname;
+    age = data.age?.toString() ?? '';
+    gender = localGender(data.gender);
+    connectionPreference = localPreference(data.connectionPreference);
+    campusId = data.campusId;
+    campus = data.campusName ?? '';
+    faculty = data.faculty ?? '';
+    program = data.studyProgram ?? '';
+    year = data.enrollmentYear?.toString() ?? '';
+    interests = data.interests
+        .map((interest) => interest.name)
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    await saveProfile();
+  }
 
   static Future<void> loadProfile() async {
     final prefs = await SharedPreferences.getInstance();
@@ -28,6 +121,7 @@ class AppState {
         prefs.getString('profile_connection_preference') ?? '';
 
     campus = prefs.getString('profile_campus') ?? '';
+    campusId = prefs.getInt('profile_campus_id');
     faculty = prefs.getString('profile_faculty') ?? '';
     program = prefs.getString('profile_program') ?? '';
     year = prefs.getString('profile_year') ?? '';
@@ -67,6 +161,11 @@ class AppState {
     );
 
     await prefs.setString('profile_campus', campus);
+    if (campusId != null) {
+      await prefs.setInt('profile_campus_id', campusId!);
+    } else {
+      await prefs.remove('profile_campus_id');
+    }
     await prefs.setString('profile_faculty', faculty);
     await prefs.setString('profile_program', program);
     await prefs.setString('profile_year', year);
