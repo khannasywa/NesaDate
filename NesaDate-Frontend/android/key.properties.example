@@ -1,0 +1,20 @@
+# Release signing configuration TEMPLATE — copy to `key.properties`
+# (same folder) and fill with the project's upload keystore values.
+#
+#   cp android/key.properties.example android/key.properties
+#
+# `key.properties`, `*.keystore`, and `*.jks` are git-ignored and must
+# NEVER be committed. Keep the real keystore and passwords in a local
+# password manager / offline backup controlled by the project owner.
+#
+# Generate an upload keystore (once the owner approves; the alias and
+# passwords you choose here are the production upload credential):
+#
+#   keytool -genkey -v -keystore <path>\upload-keystore.jks \
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias <alias>
+#
+# `storeFile` may be an absolute path or relative to the android/ folder.
+storePassword=
+keyPassword=
+keyAlias=
+storeFile=

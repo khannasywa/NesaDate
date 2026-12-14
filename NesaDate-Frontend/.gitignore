@@ -1,4 +1,8 @@
 # Miscellaneous
+# Release signing secrets — never commit (see android/key.properties.example)
+key.properties
+*.jks
+*.keystore
 *.class
 *.log
 *.pyc
