@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only: allow cleartext HTTP exclusively to loopback so a
+     physical device can reach the WSL dev backend through
+     `adb reverse tcp:8000 tcp:8000` (API_BASE_URL=http://127.0.0.1:8000/api).
+     Everything else stays blocked, matching the release default.
+     This file lives under src/debug only; release/profile builds do
+     not include it. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
