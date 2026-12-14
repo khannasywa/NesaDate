@@ -11,6 +11,7 @@ class _PhotoProfileScreenState extends State<PhotoProfileScreen> {
   final ImagePicker _picker = ImagePicker();
 
   Uint8List? _bytes;
+  String? _pickedPath;
   bool _saving = false;
 
   @override
@@ -35,6 +36,7 @@ class _PhotoProfileScreenState extends State<PhotoProfileScreen> {
 
       setState(() {
         _bytes = bytes;
+        _pickedPath = file.path;
       });
     } catch (e) {
       if (!mounted) return;
@@ -58,6 +60,18 @@ class _PhotoProfileScreenState extends State<PhotoProfileScreen> {
     // Simpan foto secara permanen (lokal dulu, tidak pernah hilang).
     await AppState.saveProfile();
 
+    // Upload the picked photo as the server avatar (best-effort; the
+    // local copy above remains authoritative on failure).
+    var avatarUploaded = _pickedPath == null;
+    if (_pickedPath != null) {
+      try {
+        await profileService.uploadAvatar(_pickedPath!);
+        avatarUploaded = true;
+      } catch (_) {
+        avatarUploaded = false;
+      }
+    }
+
     if (!mounted) return;
 
     try {
@@ -66,6 +80,13 @@ class _PhotoProfileScreenState extends State<PhotoProfileScreen> {
       // profile; login routing relies on that timestamp.
       final completed = await profileService.completeOnboarding();
       await AppState.applyProfileData(completed);
+      if (!avatarUploaded && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profil tersimpan. Foto tetap lokal (upload gagal).'),
+          ),
+        );
+      }
     } on ApiException catch (error) {
       if (!mounted) return;
 

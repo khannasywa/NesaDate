@@ -62,8 +62,7 @@ class AppState {
 
   /// Apply the server profile (from `GET /user` / login response) into the
   /// local UI state using the app's existing display conventions
-  /// (`Boy`/`Girl`/`Both`), then persist it locally. The local photo is
-  /// left untouched: the backend has no avatar upload/read endpoint yet.
+  /// (`Boy`/`Girl`/`Both`), then persist it locally.
   static Future<void> applyServerProfile(AppUser user) async {
     final profile = user.profile;
 
@@ -78,8 +77,10 @@ class AppState {
 
   /// Apply a server `ProfileData` (from `/profile` endpoints) into the
   /// local UI state using the app's existing display conventions
-  /// (`Boy`/`Girl`/`Both`), then persist it locally. The local photo is
-  /// left untouched: the backend has no avatar upload/read endpoint yet.
+  /// (`Boy`/`Girl`/`Both`), then persist it locally. When the server has
+  /// an avatar and no local photo is cached (e.g. fresh login on a new
+  /// device), the avatar bytes are downloaded from the authenticated
+  /// media endpoint; a locally picked photo always takes precedence.
   static Future<void> applyProfileData(ProfileData data) async {
     String localGender(String? value) => switch (value) {
       'male' => 'Boy',
@@ -109,6 +110,21 @@ class AppState {
         .toList();
 
     await saveProfile();
+
+    if (photoBytes == null &&
+        data.avatarPath != null &&
+        data.avatarPath!.isNotEmpty) {
+      try {
+        final bytes = await profileService.downloadOwnAvatar();
+        if (bytes != null && bytes.isNotEmpty) {
+          photoBytes = bytes;
+          photoAsset = null;
+          await saveProfile();
+        }
+      } catch (_) {
+        // Avatar download is best-effort; text profile is already applied.
+      }
+    }
   }
 
   static Future<void> loadProfile() async {

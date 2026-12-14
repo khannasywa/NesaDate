@@ -116,6 +116,29 @@ class SessionController extends ChangeNotifier {
 
   Future<void> resendVerification() => _authService.resendVerification();
 
+  Future<void> forgotPassword(String email) =>
+      _authService.forgotPassword(email);
+
+  Future<void> resetPassword({
+    required String token,
+    required String email,
+    required String password,
+    required String passwordConfirmation,
+  }) => _authService.resetPassword(
+    token: token,
+    email: email,
+    password: password,
+    passwordConfirmation: passwordConfirmation,
+  );
+
+  /// Delete the signed-in account, then finish exactly like a logout.
+  /// A wrong password surfaces as a validation [ApiException] and the
+  /// local session is left untouched.
+  Future<void> deleteAccount(String password) async {
+    await _authService.deleteAccount(password);
+    await _finishLogout();
+  }
+
   Future<void> logout() async {
     try {
       await _authService.logout();

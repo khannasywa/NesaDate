@@ -119,6 +119,22 @@ Future<void> showPublicProfileDetail(
                 Row(
                   children: [
                     Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          go(
+                            context,
+                            ChatRoomScreen(
+                              name: profile.nickname ?? 'Pengguna',
+                              otherUserId: profile.userId,
+                            ),
+                          );
+                        },
+                        child: const Text('Pesan'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: FilledButton(
                         onPressed: () async {
                           final result = await runAction(() async {

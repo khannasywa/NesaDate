@@ -85,6 +85,27 @@ class ApiClient {
   Future<dynamic> delete(String path, {Object? data}) =>
       _request(() => dio.delete<dynamic>(path, data: data));
 
+  /// Multipart POST (story/chat image uploads). Dio sets the multipart
+  /// content type from [formData]; the Bearer interceptor still applies.
+  Future<dynamic> postMultipart(String path, FormData formData) =>
+      _request(() => dio.post<dynamic>(path, data: formData));
+
+  /// Authenticated binary GET (own avatar media). Returns `null` on 404
+  /// (no avatar stored yet); other failures surface as [ApiException].
+  Future<Uint8List?> getBytes(String path) async {
+    try {
+      final response = await dio.get<List<int>>(
+        path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final data = response.data;
+      return data == null ? null : Uint8List.fromList(data);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return null;
+      throw ApiException.fromDio(error);
+    }
+  }
+
   Future<dynamic> _request(Future<Response<dynamic>> Function() call) async {
     try {
       final response = await call();

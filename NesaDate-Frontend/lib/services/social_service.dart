@@ -47,6 +47,12 @@ class SocialService {
     );
   }
 
+  /// Pass on a discovered user so they no longer appear in discover.
+  /// Idempotent server-side (`201` new, `200` duplicate).
+  Future<void> passUser(int userId) async {
+    await _client.post('/passes', data: {'user_id': userId});
+  }
+
   Future<PagedResult<LikeEntry>> sentLikes({
     int page = 1,
     int perPage = 15,

@@ -88,8 +88,37 @@ class _ChatContentState extends State<ChatContent> {
   // Status favorit dan blokir dari seluruh chat.
   Set<String> favoriteRoomIds = {};
   Set<String> blockedRoomIds = {};
-  // Story cowok dan cewek ditampilkan berselang-seling
-  List<String> get visibleStoryNames => allStoryNames;
+  // Server story feed (loaded lazily; falls back to the legacy local
+  // name list until/without a successful load).
+  List<AppStory> _feedStories = const [];
+  bool _feedLoaded = false;
+  Map<String, String>? _storyMediaHeaders;
+
+  List<String> get visibleStoryNames {
+    if (!_feedLoaded) return allStoryNames;
+
+    final names = <String>[];
+    for (final story in _feedStories) {
+      final name = story.ownerNickname;
+      if (!names.contains(name)) names.add(name);
+    }
+    return names;
+  }
+
+  Future<void> _loadStories() async {
+    try {
+      final headers = await storyService.mediaHeaders();
+      final result = await storyService.feed(perPage: 20);
+      if (!mounted) return;
+      setState(() {
+        _feedStories = result.items;
+        _feedLoaded = true;
+        _storyMediaHeaders = headers;
+      });
+    } catch (_) {
+      // Keep the legacy local story rings untouched.
+    }
+  }
 
   String selectedFilter = 'All';
   String searchQuery = '';
@@ -100,6 +129,11 @@ class _ChatContentState extends State<ChatContent> {
   final List<XFile> myStories = [];
 
   final ImagePicker storyPicker = ImagePicker();
+
+  List<AppConversation> _serverConversations = const [];
+  bool _serverLoaded = false;
+  bool _loadingConversations = true;
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +145,26 @@ class _ChatContentState extends State<ChatContent> {
 
     _loadChatActions();
     loadJoinedCommunityChannels();
+    _loadConversations();
+    _loadStories();
+  }
+
+  Future<void> _loadConversations() async {
+    setState(() => _loadingConversations = true);
+
+    try {
+      final result = await conversationService.listConversations(perPage: 50);
+      if (!mounted) return;
+      setState(() {
+        _serverConversations = result.items;
+        _serverLoaded = true;
+        _loadingConversations = false;
+      });
+    } catch (_) {
+      // Server unavailable: keep showing the legacy local chats untouched.
+      if (!mounted) return;
+      setState(() => _loadingConversations = false);
+    }
   }
 
   void _onJoinedChannelsChanged() {
@@ -175,6 +229,24 @@ class _ChatContentState extends State<ChatContent> {
 
   // DATA CHAT
   List<_ChatData> get chats {
+    if (_serverLoaded) {
+      return _serverConversations
+          .map(
+            (conversation) => _ChatData(
+              name: conversation.title,
+              message:
+                  conversation.lastMessage?.body ??
+                  (conversation.lastMessage?.mediaUrl != null ? '[Foto]' : ''),
+              unread: conversation.unreadCount,
+              group: conversation.isGroup,
+              favorite: conversation.isFavorite,
+              conversationId: conversation.id,
+              otherUserId: conversation.otherUserId,
+            ),
+          )
+          .toList();
+    }
+
     final girls = <_ChatData>[
       const _ChatData(
         name: 'Naila',
@@ -311,13 +383,27 @@ class _ChatContentState extends State<ChatContent> {
 
     if (image == null || !mounted) return;
 
-    setState(() {
-      myStories.add(image);
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Story berhasil ditambahkan!')),
-    );
+    try {
+      await storyService.createStory(image.path);
+      await _loadStories();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Story berhasil ditambahkan!')),
+      );
+    } catch (_) {
+      // Upload unavailable: keep the locally picked story as before.
+      if (!mounted) return;
+      setState(() {
+        myStories.add(image);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Story tersimpan lokal. Upload server gagal, coba lagi nanti.',
+          ),
+        ),
+      );
+    }
   }
 
   // ======================================================
@@ -359,7 +445,156 @@ class _ChatContentState extends State<ChatContent> {
   // OPEN FRIEND STORY
   // ======================================================
 
+  Future<void> _openServerStory(AppStory story) async {
+    setState(() => viewedStories.add(story.ownerNickname));
+
+    try {
+      await storyService.recordView(story.id);
+    } catch (_) {
+      // View recording is best-effort and never blocks watching.
+    }
+
+    if (!mounted) return;
+    final isOwnStory = story.userId == sessionController.user?.id;
+    final replyController = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(story.ownerNickname),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (story.mediaUrl != null && story.mediaType == 'image')
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  story.mediaUrl!,
+                  height: 260,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  headers: _storyMediaHeaders,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 180,
+                    color: const Color(0xFFE5EAF0),
+                    child: const Icon(
+                      Icons.image_not_supported_rounded,
+                      size: 40,
+                    ),
+                  ),
+                ),
+              )
+            else
+              Container(
+                height: 180,
+                width: double.infinity,
+                color: const Color(0xFFE5EAF0),
+                child: const Icon(Icons.play_circle_outline, size: 48),
+              ),
+            if (story.caption != null && story.caption!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(story.caption!),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'Dilihat ${story.viewsCount} kali · Disukai ${story.likesCount}',
+            ),
+            if (!isOwnStory) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: replyController,
+                decoration: const InputDecoration(
+                  hintText: 'Balas story…',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          if (isOwnStory)
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                try {
+                  await storyService.deleteStory(story.id);
+                  await _loadStories();
+                } catch (_) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Gagal menghapus story.')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Hapus'),
+            ),
+          TextButton(
+            onPressed: () async {
+              try {
+                final count = await storyService.likeStory(story.id);
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(
+                    dialogContext,
+                  ).showSnackBar(SnackBar(content: Text('Disukai ($count)')));
+                }
+              } catch (error) {
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        error is ApiException
+                            ? error.message
+                            : 'Tidak dapat menyukai story. Coba lagi.',
+                      ),
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Suka'),
+          ),
+          if (!isOwnStory)
+            TextButton(
+              onPressed: () {
+                final replyText = replyController.text.trim();
+                Navigator.pop(dialogContext);
+                go(
+                  context,
+                  ChatRoomScreen(
+                    name: story.ownerNickname,
+                    otherUserId: story.userId,
+                    storyReplyId: story.id,
+                    storyReplyText: replyText.isEmpty ? null : replyText,
+                  ),
+                );
+              },
+              child: const Text('Balas'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+
+    replyController.dispose();
+  }
+
   void _openStory(String name) {
+    if (_feedLoaded) {
+      final serverStories = _feedStories
+          .where((story) => story.ownerNickname == name)
+          .toList();
+      if (serverStories.isNotEmpty) {
+        _openServerStory(serverStories.first);
+        return;
+      }
+    }
+
     final stories = visibleStoryNames;
     final index = stories.indexOf(name);
 
@@ -387,6 +622,20 @@ class _ChatContentState extends State<ChatContent> {
   // ======================================================
 
   void _openChat(_ChatData chat) {
+    if (chat.conversationId != null) {
+      go(
+        context,
+        ChatRoomScreen(
+          name: chat.name,
+          isGroup: chat.group,
+          conversationId: chat.conversationId,
+          otherUserId: chat.otherUserId,
+          initialMessage: chat.group ? null : chat.message,
+        ),
+      );
+      return;
+    }
+
     if (chat.channel && chat.organization != null) {
       go(context, CommunityChannelScreen(organization: chat.organization!));
       return;
@@ -407,6 +656,13 @@ class _ChatContentState extends State<ChatContent> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loadingConversations && !_serverLoaded) {
+      return Container(
+        color: AppColors.chatBg,
+        child: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Container(
       color: AppColors.chatBg,
       child: Column(
@@ -770,6 +1026,8 @@ class _ChatData {
   final OrganizationInfo? organization;
   final bool favorite;
   final bool blocked;
+  final int? conversationId;
+  final int? otherUserId;
 
   const _ChatData({
     required this.name,
@@ -780,6 +1038,8 @@ class _ChatData {
     this.organization,
     this.favorite = false,
     this.blocked = false,
+    this.conversationId,
+    this.otherUserId,
   });
 
   _ChatData copyWith({bool? favorite, bool? blocked}) {
@@ -792,6 +1052,8 @@ class _ChatData {
       organization: organization,
       favorite: favorite ?? this.favorite,
       blocked: blocked ?? this.blocked,
+      conversationId: conversationId,
+      otherUserId: otherUserId,
     );
   }
 }

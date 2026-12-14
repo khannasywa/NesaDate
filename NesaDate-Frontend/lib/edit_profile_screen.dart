@@ -31,6 +31,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'Unesa Kampus 11, Prigen',
   ];
 
+  String? _photoPath;
+
   String _gender = 'Girl';
   String _preference = 'Boy';
   String _campus = 'Unesa Kampus 1, Ketintang';
@@ -128,6 +130,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() {
       _photoBytes = bytes;
+      _photoPath = image.path;
     });
   }
 
@@ -193,9 +196,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     try {
       // Server profile fields. campus_id is sent only when the selection
-      // resolved to a real server campus (never guessed from local names);
-      // avatar upload does not exist on the backend, so the photo remains
-      // local-only.
+      // resolved to a real server campus (never guessed from local names).
+      // A newly picked photo is uploaded via POST /profile/avatar below.
       final payload = <String, dynamic>{
         'nickname': name,
         'age': parsedAge,
@@ -216,6 +218,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       final updated = await profileService.updateProfile(payload);
       await AppState.applyProfileData(updated);
+
+      // Avatar upload for a newly picked photo (best-effort: the local
+      // photo is kept either way, but only a successful upload is
+      // reported as synced).
+      var avatarUploaded = _photoPath == null;
+      if (_photoPath != null) {
+        try {
+          await profileService.uploadAvatar(_photoPath!);
+          avatarUploaded = true;
+        } catch (_) {
+          avatarUploaded = false;
+        }
+      }
 
       // Interests sync is best-effort on top of the profile update.
       try {
@@ -242,6 +257,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       profileRevision.value++;
 
       if (!mounted) return;
+
+      if (!avatarUploaded) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Profil tersimpan. Foto tetap di perangkat ini (upload foto gagal).',
+            ),
+          ),
+        );
+        return;
+      }
 
       Navigator.pop(context);
     } on ApiException catch (error) {

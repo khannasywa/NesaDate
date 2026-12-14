@@ -160,6 +160,22 @@ class _ProfileContentState extends State<ProfileContent> {
     await AppState.saveProfile();
 
     profileRevision.value++;
+
+    // Sync the picked photo to the backend avatar endpoint. The local
+    // copy stays either way; a failure is reported honestly instead of
+    // pretending the upload succeeded.
+    try {
+      await profileService.uploadAvatar(file.path);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Foto tersimpan lokal. Upload foto gagal, coba lagi nanti.',
+          ),
+        ),
+      );
+    }
   }
 
   // =====================================================
@@ -257,6 +273,96 @@ class _ProfileContentState extends State<ProfileContent> {
         ],
       ),
     );
+  }
+
+  // =====================================================
+  // DELETE ACCOUNT
+  // =====================================================
+
+  void _showDeleteAccountDialog() {
+    final passwordController = TextEditingController();
+    var busy = false;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: const Text(
+            'Hapus Akun',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Akun kamu akan dihapus permanen dan semua sesi dicabut. Tindakan ini tidak dapat dibatalkan.',
+                style: TextStyle(fontSize: 14),
+              ),
+              const SizedBox(height: 14),
+              NDField(
+                'Password',
+                icon: Icons.lock_outline,
+                controller: passwordController,
+                obscure: true,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final password = passwordController.text;
+                      if (password.isEmpty) return;
+                      final navigator = Navigator.of(context);
+                      setDialogState(() => busy = true);
+                      try {
+                        await sessionController.deleteAccount(password);
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext);
+                        }
+                        if (!mounted) return;
+                        navigator.pushAndRemoveUntil(
+                          MaterialPageRoute(
+                            builder: (_) => const LoginScreen(),
+                          ),
+                          (route) => false,
+                        );
+                      } catch (error) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() => busy = false);
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                error is ApiException
+                                    ? error.message
+                                    : 'Gagal menghapus akun.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: Text(
+                busy ? 'Menghapus…' : 'Hapus Akun',
+                style: const TextStyle(color: Color(0xFFE05252)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(passwordController.dispose);
   }
 
   // =====================================================
@@ -778,6 +884,12 @@ class _ProfileContentState extends State<ProfileContent> {
                           isLogout: true,
                           onTap: _showLogoutDialog,
                         ),
+                        _buildSettingItem(
+                          icon: Icons.delete_forever_rounded,
+                          title: 'Hapus Akun',
+                          isLogout: true,
+                          onTap: _showDeleteAccountDialog,
+                        ),
                       ],
                     ),
                   ),
@@ -828,7 +940,11 @@ class SettingsDetailScreen extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: title == 'Blocked'
-          ? const _BlockedAccountsContent()
+          ? const _ServerBlockedAccountsContent()
+          : title == 'Profile privacy'
+          ? const _ProfilePrivacySettings()
+          : title == 'Your activity'
+          ? const _NotificationSettings()
           : Center(
               child: Padding(
                 padding: const EdgeInsets.all(30),
@@ -976,6 +1092,561 @@ class _BlockedAccountsContent extends StatelessWidget {
               ),
             );
           },
+        );
+      },
+    );
+  }
+}
+
+// =====================================================
+// SERVER-BACKED SETTINGS (Profile privacy / notifications)
+// =====================================================
+
+class _SettingsToggleTile extends StatelessWidget {
+  const _SettingsToggleTile({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      title: Text(title, style: const TextStyle(fontSize: 14)),
+      value: value,
+      onChanged: onChanged,
+      activeThumbColor: AppColors.blue,
+    );
+  }
+}
+
+class _ServerSettingsScaffold extends StatelessWidget {
+  const _ServerSettingsScaffold({
+    required this.loading,
+    required this.failed,
+    required this.onRetry,
+    required this.child,
+  });
+
+  final bool loading;
+  final bool failed;
+  final VoidCallback onRetry;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (failed) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Tidak dapat memuat pengaturan. Periksa koneksi kamu.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.navy),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            ],
+          ),
+        ),
+      );
+    }
+    return child;
+  }
+}
+
+class _ProfilePrivacySettings extends StatefulWidget {
+  const _ProfilePrivacySettings();
+
+  @override
+  State<_ProfilePrivacySettings> createState() =>
+      _ProfilePrivacySettingsState();
+}
+
+class _ProfilePrivacySettingsState extends State<_ProfilePrivacySettings> {
+  AppSettings? _settings;
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final settings = await settingsService.fetch();
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _update(Map<String, dynamic> payload) async {
+    final previous = _settings;
+    try {
+      final updated = await settingsService.update(payload);
+      if (!mounted) return;
+      setState(() => _settings = updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _settings = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException
+                ? error.message
+                : 'Gagal menyimpan pengaturan.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = _settings;
+    return _ServerSettingsScaffold(
+      loading: _loading,
+      failed: _failed,
+      onRetry: _load,
+      child: settings == null
+          ? const SizedBox.shrink()
+          : ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                ListTile(
+                  title: const Text('Visibilitas profil'),
+                  trailing: DropdownButton<String>(
+                    value: settings.profileVisibility ?? 'public',
+                    items: const [
+                      DropdownMenuItem(value: 'public', child: Text('Publik')),
+                      DropdownMenuItem(value: 'campus', child: Text('Kampus')),
+                      DropdownMenuItem(
+                        value: 'matches',
+                        child: Text('Matches'),
+                      ),
+                      DropdownMenuItem(value: 'private', child: Text('Privat')),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(
+                        () => _settings = AppSettings(
+                          profileVisibility: value,
+                          showAge: settings.showAge,
+                          showCampus: settings.showCampus,
+                          showOnlineStatus: settings.showOnlineStatus,
+                          allowMessages: settings.allowMessages,
+                          allowStoryReplies: settings.allowStoryReplies,
+                        ),
+                      );
+                      _update({'profile_visibility': value});
+                    },
+                  ),
+                ),
+                _SettingsToggleTile(
+                  title: 'Tampilkan umur',
+                  value: settings.showAge ?? true,
+                  onChanged: (value) {
+                    setState(
+                      () => _settings = AppSettings(
+                        profileVisibility: settings.profileVisibility,
+                        showAge: value,
+                        showCampus: settings.showCampus,
+                        showOnlineStatus: settings.showOnlineStatus,
+                        allowMessages: settings.allowMessages,
+                        allowStoryReplies: settings.allowStoryReplies,
+                      ),
+                    );
+                    _update({'show_age': value});
+                  },
+                ),
+                _SettingsToggleTile(
+                  title: 'Tampilkan kampus',
+                  value: settings.showCampus ?? true,
+                  onChanged: (value) {
+                    setState(
+                      () => _settings = AppSettings(
+                        profileVisibility: settings.profileVisibility,
+                        showAge: settings.showAge,
+                        showCampus: value,
+                        showOnlineStatus: settings.showOnlineStatus,
+                        allowMessages: settings.allowMessages,
+                        allowStoryReplies: settings.allowStoryReplies,
+                      ),
+                    );
+                    _update({'show_campus': value});
+                  },
+                ),
+                _SettingsToggleTile(
+                  title: 'Tampilkan status online',
+                  value: settings.showOnlineStatus ?? true,
+                  onChanged: (value) {
+                    setState(
+                      () => _settings = AppSettings(
+                        profileVisibility: settings.profileVisibility,
+                        showAge: settings.showAge,
+                        showCampus: settings.showCampus,
+                        showOnlineStatus: value,
+                        allowMessages: settings.allowMessages,
+                        allowStoryReplies: settings.allowStoryReplies,
+                      ),
+                    );
+                    _update({'show_online_status': value});
+                  },
+                ),
+                ListTile(
+                  title: const Text('Siapa yang bisa mengirim pesan'),
+                  trailing: DropdownButton<String>(
+                    value: settings.allowMessages ?? 'everyone',
+                    items: const [
+                      DropdownMenuItem(value: 'everyone', child: Text('Semua')),
+                      DropdownMenuItem(
+                        value: 'matches',
+                        child: Text('Matches'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'nobody',
+                        child: Text('Tidak ada'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      _update({'allow_messages': value});
+                    },
+                  ),
+                ),
+                _SettingsToggleTile(
+                  title: 'Izinkan balasan story',
+                  value: settings.allowStoryReplies ?? true,
+                  onChanged: (value) => _update({'allow_story_replies': value}),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _NotificationSettings extends StatefulWidget {
+  const _NotificationSettings();
+
+  @override
+  State<_NotificationSettings> createState() => _NotificationSettingsState();
+}
+
+class _NotificationSettingsState extends State<_NotificationSettings> {
+  AppSettings? _settings;
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final settings = await settingsService.fetch();
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _update(Map<String, dynamic> payload) async {
+    final previous = _settings;
+    try {
+      final updated = await settingsService.update(payload);
+      if (!mounted) return;
+      setState(() => _settings = updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _settings = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException
+                ? error.message
+                : 'Gagal menyimpan pengaturan.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = _settings;
+    return _ServerSettingsScaffold(
+      loading: _loading,
+      failed: _failed,
+      onRetry: _load,
+      child: settings == null
+          ? const SizedBox.shrink()
+          : ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                _SettingsToggleTile(
+                  title: 'Notifikasi like',
+                  value: settings.notifyLikes ?? true,
+                  onChanged: (value) => _update({'notify_likes': value}),
+                ),
+                _SettingsToggleTile(
+                  title: 'Notifikasi match',
+                  value: settings.notifyMatches ?? true,
+                  onChanged: (value) => _update({'notify_matches': value}),
+                ),
+                _SettingsToggleTile(
+                  title: 'Notifikasi pesan',
+                  value: settings.notifyMessages ?? true,
+                  onChanged: (value) => _update({'notify_messages': value}),
+                ),
+                _SettingsToggleTile(
+                  title: 'Notifikasi komunitas',
+                  value: settings.notifyCommunity ?? true,
+                  onChanged: (value) => _update({'notify_community': value}),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+// =====================================================
+// SERVER-BACKED BLOCKED ACCOUNTS
+// =====================================================
+
+class _ServerBlockedAccountsContent extends StatefulWidget {
+  const _ServerBlockedAccountsContent();
+
+  @override
+  State<_ServerBlockedAccountsContent> createState() =>
+      _ServerBlockedAccountsContentState();
+}
+
+class _ServerBlockedAccountsContentState
+    extends State<_ServerBlockedAccountsContent> {
+  List<BlockedUserEntry> _entries = const [];
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final result = await socialService.blockedUsers(perPage: 50);
+      if (!mounted) return;
+      setState(() {
+        _entries = result.items;
+        _loading = false;
+      });
+      // Unify the legacy name-based list with the server list.
+      blockedChatNames.value = result.items
+          .map((entry) => entry.nickname)
+          .whereType<String>()
+          .where((name) => name.isNotEmpty)
+          .toList();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _unblock(BlockedUserEntry entry) async {
+    try {
+      await socialService.unblockUser(entry.userId);
+      if (!mounted) return;
+      setState(
+        () => _entries = _entries
+            .where((item) => item.userId != entry.userId)
+            .toList(),
+      );
+      final name = entry.nickname;
+      if (name != null && name.isNotEmpty) {
+        await removeBlockedChat(name);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${name ?? 'Pengguna'} telah dibuka blokirnya.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException ? error.message : 'Gagal membuka blokir.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_failed) {
+      // Server unavailable: fall back to the legacy local list untouched.
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Daftar server tidak dapat dimuat. Menampilkan daftar lokal.',
+                    style: TextStyle(color: Color(0xFF91A1B5), fontSize: 12),
+                  ),
+                ),
+                TextButton(onPressed: _load, child: const Text('Coba lagi')),
+              ],
+            ),
+          ),
+          const Expanded(child: _BlockedAccountsContent()),
+        ],
+      );
+    }
+    if (_entries.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'No Blocked Accounts',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Accounts you block will appear here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: Color(0xFF91A1B5)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(18),
+      itemCount: _entries.length,
+      separatorBuilder: (_, index) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final entry = _entries[index];
+        final name = entry.nickname ?? 'Pengguna';
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF8EABD0).withValues(alpha: 0.08),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: const Color(0xFFE5F1FF),
+                child: Text(
+                  name.isNotEmpty ? name[0].toUpperCase() : '?',
+                  style: const TextStyle(
+                    color: Color(0xFF579BEF),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      entry.reason ?? 'Blocked account',
+                      style: const TextStyle(
+                        color: Color(0xFF91A1B5),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => _unblock(entry),
+                child: const Text(
+                  'Unblock',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

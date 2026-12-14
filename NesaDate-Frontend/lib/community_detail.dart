@@ -462,6 +462,45 @@ class OrganizationDetailScreen extends StatelessWidget {
 
                 child: FilledButton.icon(
                   onPressed: () async {
+                    final serverId = organization.serverId;
+                    if (serverId != null) {
+                      try {
+                        final status = await communityService.join(serverId);
+                        if (!context.mounted) return;
+
+                        if (status == 'pending') {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Permintaan bergabung dikirim. Menunggu persetujuan admin.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+
+                        await joinCommunityChannel(organization);
+                        if (!context.mounted) return;
+                        go(
+                          context,
+                          CommunityChannelScreen(organization: organization),
+                        );
+                      } on ApiException catch (error) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(error.message)));
+                      } catch (_) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Gagal bergabung. Coba lagi.'),
+                          ),
+                        );
+                      }
+                      return;
+                    }
+
                     await joinCommunityChannel(organization);
 
                     if (!context.mounted) return;

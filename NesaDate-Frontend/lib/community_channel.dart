@@ -62,10 +62,139 @@ class _CommunityChannelScreenState extends State<CommunityChannelScreen> {
 
   late final List<_CommunityChannelPost> _posts;
 
+  List<_CommunityChannelPost> _serverPosts = const [];
+  bool _serverPostsLoaded = false;
+  bool _loadingServerPosts = false;
+
+  bool get _isServerMode => widget.organization.serverId != null;
+
+  List<_CommunityChannelPost> get _visiblePosts =>
+      _isServerMode && _serverPostsLoaded ? _serverPosts : _posts;
+
   @override
   void initState() {
     super.initState();
     _posts = _getPosts(widget.organization);
+    if (_isServerMode) _loadServerPosts();
+  }
+
+  Future<void> _loadServerPosts() async {
+    final serverId = widget.organization.serverId;
+    if (serverId == null) return;
+
+    setState(() => _loadingServerPosts = true);
+    try {
+      final result = await communityService.posts(serverId);
+      if (!mounted) return;
+      setState(() {
+        _serverPosts = result.items.map(_toChannelPost).toList();
+        _serverPostsLoaded = true;
+        _loadingServerPosts = false;
+      });
+    } catch (_) {
+      // Keep the legacy local announcements visible on failure.
+      if (!mounted) return;
+      setState(() => _loadingServerPosts = false);
+    }
+  }
+
+  _CommunityChannelPost _toChannelPost(AppCommunityPost post) {
+    final created = post.createdAt;
+    final time = created == null
+        ? ''
+        : '${created.hour.toString().padLeft(2, '0')}.${created.minute.toString().padLeft(2, '0')}';
+
+    return _CommunityChannelPost(
+      id: '${post.id}',
+      category: (post.category ?? 'POST').toUpperCase(),
+      title: post.title ?? '',
+      message: post.body ?? '',
+      time: time,
+      icon: Icons.campaign_rounded,
+      reactions: const {'❤️': 0, '👏': 0, '👍': 0},
+    );
+  }
+
+  Future<void> _createServerPost() async {
+    final serverId = widget.organization.serverId;
+    if (serverId == null) return;
+
+    final titleController = TextEditingController();
+    final bodyController = TextEditingController();
+    final categoryController = TextEditingController();
+    var busy = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Post Baru'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                NDField('Judul', controller: titleController),
+                const SizedBox(height: 12),
+                NDField('Kategori (opsional)', controller: categoryController),
+                const SizedBox(height: 12),
+                NDField('Isi post', controller: bodyController),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final title = titleController.text.trim();
+                      final body = bodyController.text.trim();
+                      if (title.isEmpty || body.isEmpty) return;
+                      setDialogState(() => busy = true);
+                      try {
+                        await communityService.createPost(
+                          serverId,
+                          title: title,
+                          body: body,
+                          category: categoryController.text.trim().isEmpty
+                              ? null
+                              : categoryController.text.trim(),
+                        );
+                        if (dialogContext.mounted) {
+                          Navigator.pop(dialogContext, true);
+                        }
+                      } catch (error) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() => busy = false);
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                error is ApiException
+                                    ? error.message
+                                    : 'Gagal membuat post.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: Text(busy ? 'Mengirim…' : 'Kirim'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    titleController.dispose();
+    bodyController.dispose();
+    categoryController.dispose();
+
+    if (created == true) await _loadServerPosts();
   }
 
   // ======================================================
@@ -247,13 +376,53 @@ class _CommunityChannelScreenState extends State<CommunityChannelScreen> {
   // ======================================================
 
   void _toggleReaction(String postId, String emoji) {
+    final previous = _selectedReactions[postId];
+    final removing = previous == emoji;
+
     setState(() {
-      if (_selectedReactions[postId] == emoji) {
+      if (removing) {
         _selectedReactions.remove(postId);
       } else {
         _selectedReactions[postId] = emoji;
       }
     });
+
+    _syncServerReaction(postId, removing, emoji, previous);
+  }
+
+  Future<void> _syncServerReaction(
+    String postId,
+    bool removing,
+    String emoji,
+    String? previous,
+  ) async {
+    if (!_isServerMode) return;
+    final serverPostId = int.tryParse(postId);
+    if (serverPostId == null) return;
+
+    try {
+      if (removing) {
+        await communityService.unreact(serverPostId);
+      } else {
+        await communityService.react(serverPostId, emoji);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (previous == null) {
+          _selectedReactions.remove(postId);
+        } else {
+          _selectedReactions[postId] = previous;
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException ? error.message : 'Gagal memberi reaksi.',
+          ),
+        ),
+      );
+    }
   }
 
   // ======================================================
@@ -475,6 +644,14 @@ class _CommunityChannelScreenState extends State<CommunityChannelScreen> {
     return Scaffold(
       backgroundColor: AppColors.homeBg,
 
+      floatingActionButton: _isServerMode
+          ? FloatingActionButton(
+              onPressed: _createServerPost,
+              backgroundColor: AppColors.navy,
+              child: const Icon(Icons.edit_rounded, color: Colors.white),
+            )
+          : null,
+
       // HEADER
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -575,15 +752,25 @@ class _CommunityChannelScreenState extends State<CommunityChannelScreen> {
 
           // POSTS
           Expanded(
-            child: ListView.separated(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 5, 16, 20),
-              itemCount: _posts.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 13),
-              itemBuilder: (context, index) {
-                return _buildPostCard(_posts[index]);
-              },
-            ),
+            child: _loadingServerPosts && !_serverPostsLoaded
+                ? const Center(child: CircularProgressIndicator())
+                : _visiblePosts.isEmpty && _isServerMode && _serverPostsLoaded
+                ? const Center(
+                    child: Text(
+                      'Belum ada post di komunitas ini.',
+                      style: TextStyle(color: Color(0xFF91A2B6)),
+                    ),
+                  )
+                : ListView.separated(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 5, 16, 20),
+                    itemCount: _visiblePosts.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 13),
+                    itemBuilder: (context, index) {
+                      return _buildPostCard(_visiblePosts[index]);
+                    },
+                  ),
           ),
         ],
       ),

@@ -11,13 +11,30 @@ class OrganizationInfo {
   final String category;
   final List<Color> colors;
 
+  /// Server community id when this entry came from the backend;
+  /// `null` keeps the legacy local-directory behavior.
+  final int? serverId;
+
   const OrganizationInfo({
     required this.name,
     required this.description,
     required this.username,
     required this.category,
     required this.colors,
+    this.serverId,
   });
+
+  factory OrganizationInfo.fromCommunity(AppCommunity community) {
+    final username = community.username;
+    return OrganizationInfo(
+      name: community.name ?? 'Komunitas',
+      description: community.description ?? '',
+      username: username == null || username.isEmpty ? '' : '@$username',
+      category: community.category ?? 'Komunitas UNESA',
+      colors: const [Color(0xFF365D7A), Color(0xFF789DB8)],
+      serverId: community.id,
+    );
+  }
 }
 
 // ======================================================
@@ -29,6 +46,7 @@ class OrgCard extends StatelessWidget {
   final String desc;
   final String username;
   final List<Color> colors;
+  final int? serverId;
 
   const OrgCard(
     this.name,
@@ -36,6 +54,7 @@ class OrgCard extends StatelessWidget {
     super.key,
     this.username = '@unesa_community',
     this.colors = const [Color(0xFF365D7A), Color(0xFF789DB8)],
+    this.serverId,
   });
 
   OrganizationInfo get organization => OrganizationInfo(
@@ -44,6 +63,7 @@ class OrgCard extends StatelessWidget {
     username: username,
     category: 'Komunitas UNESA',
     colors: colors,
+    serverId: serverId,
   );
 
   void _openDetail(BuildContext context) {

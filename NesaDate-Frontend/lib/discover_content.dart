@@ -563,6 +563,35 @@ class _DiscoverContentState extends State<DiscoverContent> {
     }
   }
 
+  Future<void> _passCurrent() async {
+    final profile = _currentProfile;
+    if (profile == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    var passed = true;
+    try {
+      await socialService.passUser(profile.userId);
+    } catch (_) {
+      passed = false;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _profiles = _profiles
+          .where((candidate) => candidate.userId != profile.userId)
+          .toList();
+      if (_profiles.isNotEmpty && person >= _profiles.length) {
+        person = 0;
+      }
+    });
+
+    if (!passed) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Pass gagal disimpan di server.')),
+      );
+    }
+  }
+
   void _onProfileChanged() {
     if (mounted) {
       setState(() {
@@ -812,7 +841,7 @@ class _DiscoverContentState extends State<DiscoverContent> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _action(Icons.close_rounded, _advance),
+                      _action(Icons.close_rounded, _passCurrent),
 
                       _action(Icons.favorite_rounded, _likeCurrent),
                     ],

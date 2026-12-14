@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import '../core/network/api_client.dart';
 import '../models/profile_data.dart';
 
@@ -5,8 +9,9 @@ import '../models/profile_data.dart';
 ///
 /// All payloads follow the backend contracts exactly:
 /// - `PATCH /profile`: only supported fields may be sent (see
-///   `UpdateProfileRequest`); `avatar_path` is not sent by the app because
-///   no avatar upload endpoint exists.
+///   `UpdateProfileRequest`); the photo is uploaded separately via
+///   `POST /profile/avatar` (multipart field `avatar`) — `avatar_path`
+///   itself is never sent by the app.
 /// - `PUT /profile/interests`: `{interests: [<ids>]}`.
 /// - Reference lists are standard paginated resource collections.
 class ProfileService {
@@ -32,6 +37,25 @@ class ProfileService {
     ) as Map<String, dynamic>;
     return ProfileData.fromJson(_dataMap(data));
   }
+
+  /// Upload (or replace) the signed-in user's avatar. The backend stores
+  /// the file on the private disk and returns the updated profile; the
+  /// previous avatar file is removed server-side.
+  Future<ProfileData> uploadAvatar(String filePath) async {
+    final formData = FormData.fromMap({
+      'avatar': await MultipartFile.fromFile(filePath),
+    });
+    final data = await _client.postMultipart(
+      '/profile/avatar',
+      formData,
+    ) as Map<String, dynamic>;
+    return ProfileData.fromJson(_dataMap(data));
+  }
+
+  /// Download the signed-in user's own avatar bytes (authenticated media
+  /// endpoint), or `null` when no avatar is stored yet.
+  Future<Uint8List?> downloadOwnAvatar() =>
+      _client.getBytes('/profile/avatar/media');
 
   Future<ProfileData> completeOnboarding() async {
     final data =

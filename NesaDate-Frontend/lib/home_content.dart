@@ -10,10 +10,53 @@ class HomeContent extends StatefulWidget {
 class _HomeContentState extends State<HomeContent> {
   int _unreadCount = 0;
 
+  List<OrganizationInfo> _serverOrganizations = const [];
+  bool _communitiesLoaded = false;
+
   @override
   void initState() {
     super.initState();
     _loadUnreadCount();
+    _loadCommunities();
+  }
+
+  Future<void> _loadCommunities() async {
+    try {
+      final result = await communityService.list(perPage: 20);
+      if (!mounted) return;
+      setState(() {
+        _serverOrganizations = result.items
+            .map(OrganizationInfo.fromCommunity)
+            .toList();
+        _communitiesLoaded = result.items.isNotEmpty;
+      });
+    } catch (_) {
+      // Server unavailable: keep the legacy local directory untouched.
+    }
+  }
+
+  List<OrganizationInfo> get _outsideOrganizationsForHome =>
+      _communitiesLoaded ? _serverOrganizations : _outsideOrganizations;
+
+  List<OrganizationInfo> get _exploreOrganizationsForHome {
+    if (!_communitiesLoaded) return _exploreOrganizations;
+    final rest = _serverOrganizations.skip(3).toList();
+    return rest.isNotEmpty ? rest : _serverOrganizations;
+  }
+
+  List<Widget> _homeOrgCards(List<OrganizationInfo> organizations) {
+    return organizations
+        .take(3)
+        .map(
+          (info) => OrgCard(
+            info.name,
+            info.description,
+            username: info.username,
+            colors: info.colors,
+            serverId: info.serverId,
+          ),
+        )
+        .toList();
   }
 
   Future<void> _loadUnreadCount() async {
@@ -151,7 +194,7 @@ class _HomeContentState extends State<HomeContent> {
                       OrganizationDirectoryScreen(
                         title: 'Organisasi Luar Daerah',
                         subtitle: 'Meet communities from different regions',
-                        organizations: _outsideOrganizations,
+                        organizations: _outsideOrganizationsForHome,
                       ),
                     ),
                   ),
@@ -164,26 +207,7 @@ class _HomeContentState extends State<HomeContent> {
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,
                       physics: const BouncingScrollPhysics(),
-                      children: const [
-                        OrgCard(
-                          'Stopia',
-                          'Himpunan Mahasiswa Jabodetabek UNESA',
-                          username: '@stopia.unesa',
-                          colors: [Color(0xFF477DA9), Color(0xFF91C3FD)],
-                        ),
-                        OrgCard(
-                          'Nabasa',
-                          'Komunitas Mahasiswa Batak UNESA',
-                          username: '@nabasa.unesa',
-                          colors: [Color(0xFF6D9BB9), Color(0xFFB5D8F1)],
-                        ),
-                        OrgCard(
-                          'Imami',
-                          'Komunitas Mahasiswa Imami UNESA',
-                          username: '@imami.unesa',
-                          colors: [Color(0xFF7898C8), Color(0xFFB9D2F3)],
-                        ),
-                      ],
+                      children: _homeOrgCards(_outsideOrganizationsForHome),
                     ),
                   ),
 
@@ -234,7 +258,7 @@ class _HomeContentState extends State<HomeContent> {
                       OrganizationDirectoryScreen(
                         title: 'Explore UNESA',
                         subtitle: 'Discover communities around UNESA',
-                        organizations: _exploreOrganizations,
+                        organizations: _exploreOrganizationsForHome,
                       ),
                     ),
                   ),
@@ -247,26 +271,7 @@ class _HomeContentState extends State<HomeContent> {
                       scrollDirection: Axis.horizontal,
                       clipBehavior: Clip.none,
                       physics: const BouncingScrollPhysics(),
-                      children: const [
-                        OrgCard(
-                          'SRE Unesa',
-                          'Society of Renewable Energy UNESA',
-                          username: '@sre_unesa',
-                          colors: [Color(0xFF58A995), Color(0xFFA9D9CB)],
-                        ),
-                        OrgCard(
-                          'BEM Unesa',
-                          'Badan Eksekutif Mahasiswa UNESA',
-                          username: '@bem_unesa',
-                          colors: [Color(0xFFE3AD64), Color(0xFFF4D9A9)],
-                        ),
-                        OrgCard(
-                          'Girl Up',
-                          'Komunitas Girl Up UNESA',
-                          username: '@girlup.unesa',
-                          colors: [Color(0xFF8D87C7), Color(0xFFC9C4F0)],
-                        ),
-                      ],
+                      children: _homeOrgCards(_exploreOrganizationsForHome),
                     ),
                   ),
 

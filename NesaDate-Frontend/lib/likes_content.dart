@@ -394,7 +394,13 @@ class _LikeTile extends StatelessWidget {
                   child: FilledButton(
                     onPressed: () async {
                       if (item.matched) {
-                        go(context, ChatRoomScreen(name: item.name));
+                        go(
+                          context,
+                          ChatRoomScreen(
+                            name: item.name,
+                            otherUserId: item.userId,
+                          ),
+                        );
                         return;
                       }
 
@@ -414,7 +420,13 @@ class _LikeTile extends StatelessWidget {
 
                         if (!context.mounted) return;
                         if (result.matched) {
-                          go(context, MatchedScreen(matchedName: item.name));
+                          go(
+                            context,
+                            MatchedScreen(
+                              matchedName: item.name,
+                              otherUserId: item.userId,
+                            ),
+                          );
                         } else {
                           messenger.showSnackBar(
                             const SnackBar(content: Text('Suka terkirim.')),

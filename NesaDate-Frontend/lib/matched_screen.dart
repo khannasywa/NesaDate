@@ -2,8 +2,9 @@ part of 'main.dart';
 
 class MatchedScreen extends StatelessWidget {
   final String matchedName;
+  final int? otherUserId;
 
-  const MatchedScreen({super.key, required this.matchedName});
+  const MatchedScreen({super.key, required this.matchedName, this.otherUserId});
 
   @override
   Widget build(BuildContext context) {
@@ -311,7 +312,13 @@ class MatchedScreen extends StatelessWidget {
                   height: 46,
                   textSize: 14,
                   onTap: () {
-                    go(context, ChatRoomScreen(name: matchedName));
+                    go(
+                      context,
+                      ChatRoomScreen(
+                        name: matchedName,
+                        otherUserId: otherUserId,
+                      ),
+                    );
                   },
                 ),
               ),

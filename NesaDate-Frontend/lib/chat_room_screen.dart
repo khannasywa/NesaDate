@@ -7,6 +7,15 @@ class ChatRoomScreen extends StatefulWidget {
   final String? storyReplyAsset;
   final String? storyReplyText;
 
+  /// Server-backed mode when either is provided: [conversationId] opens an
+  /// existing conversation, [otherUserId] opens/reuses the direct
+  /// conversation with that user. Without both, the legacy local history
+  /// flow is used unchanged. [storyReplyId] sends an initial server
+  /// story reply with [storyReplyText].
+  final int? conversationId;
+  final int? otherUserId;
+  final int? storyReplyId;
+
   const ChatRoomScreen({
     super.key,
     this.name = 'Naila',
@@ -14,6 +23,9 @@ class ChatRoomScreen extends StatefulWidget {
     this.initialMessage,
     this.storyReplyAsset,
     this.storyReplyText,
+    this.conversationId,
+    this.otherUserId,
+    this.storyReplyId,
   });
 
   @override
@@ -31,6 +43,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   bool _isBlocked = false;
 
   final List<_Msg> messages = [];
+
+  bool get _isServerMode =>
+      widget.conversationId != null || widget.otherUserId != null;
+  int? _resolvedConversationId;
+  Map<String, String>? _mediaHeaders;
 
   String get _roomId => ChatHistoryStore.roomId(widget.name, widget.isGroup);
 
@@ -50,8 +67,99 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _resolvedConversationId = widget.conversationId;
+    if (_isServerMode) {
+      _loadServerHistory();
+    } else {
+      _loadHistory();
+    }
     _loadChatActions();
+  }
+
+  _Msg _toServerMsg(AppMessage message) {
+    return _Msg(
+      message.body ?? '',
+      message.senderId != null &&
+          message.senderId == sessionController.user?.id,
+      sender: message.senderNickname,
+      serverId: message.id,
+      mediaUrl: message.mediaUrl,
+      storyId: message.storyId,
+    );
+  }
+
+  Future<void> _loadServerHistory() async {
+    final token = await tokenStorage.readToken();
+    if (token != null && token.isNotEmpty) {
+      _mediaHeaders = {'Authorization': 'Bearer $token'};
+    }
+
+    try {
+      if (_resolvedConversationId == null && widget.otherUserId != null) {
+        final conversation = await conversationService.openDirect(
+          widget.otherUserId!,
+        );
+        _resolvedConversationId = conversation.id;
+      }
+
+      final conversationId = _resolvedConversationId;
+      if (conversationId == null) {
+        await _loadHistory();
+        return;
+      }
+
+      final page = await conversationService.getMessages(conversationId);
+      if (!mounted) return;
+
+      setState(() {
+        messages
+          ..clear()
+          ..addAll(page.items.map(_toServerMsg));
+        _isLoading = false;
+      });
+
+      if (widget.storyReplyId != null &&
+          widget.storyReplyText != null &&
+          widget.storyReplyText!.trim().isNotEmpty) {
+        final reply = await conversationService.sendStoryReply(
+          conversationId,
+          widget.storyReplyId!,
+          widget.storyReplyText!.trim(),
+        );
+        if (!mounted) return;
+        setState(() => messages.add(_toServerMsg(reply)));
+      }
+
+      if (page.items.isNotEmpty) {
+        try {
+          await conversationService.markRead(
+            conversationId,
+            lastReadMessageId: page.items.last.id,
+          );
+        } catch (_) {
+          // Read cursor is best-effort; messages are already displayed.
+        }
+      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+      return;
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak dapat memuat pesan. Periksa koneksi kamu.'),
+        ),
+      );
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollToEnd();
+    });
   }
 
   Future<void> _loadHistory() async {
@@ -106,6 +214,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Future<void> _saveHistory() async {
+    if (_isServerMode) return; // Server history is authoritative; never mix.
+
     await ChatHistoryStore.save(
       _roomId,
       messages.map((message) {
@@ -125,6 +235,28 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   // ======================================================
 
   Future<void> _loadChatActions() async {
+    if (_isServerMode) {
+      final prefs = await SharedPreferences.getInstance();
+      var blocked = false;
+      final otherUserId = widget.otherUserId;
+      if (otherUserId != null) {
+        try {
+          final blockedUsers = await socialService.blockedUsers(perPage: 50);
+          blocked = blockedUsers.items.any(
+            (entry) => entry.userId == otherUserId,
+          );
+        } catch (_) {
+          blocked = false;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _isBlocked = blocked;
+        _isFavorite = prefs.getBool('nesadate_favorite_$_roomId') ?? false;
+      });
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
 
     final blockedNames =
@@ -382,6 +514,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Future<void> _send() async {
     final text = controller.text.trim();
 
+    if (_isServerMode) {
+      await _sendToServer(text);
+      return;
+    }
+
     if (text.isEmpty || _isReplying || _isLoading || _isBlocked) {
       return;
     }
@@ -400,6 +537,50 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (!mounted) return;
 
     await _automaticReply(text);
+  }
+
+  Future<void> _sendToServer(String text) async {
+    final conversationId = _resolvedConversationId;
+    if (text.isEmpty || _isLoading || _isBlocked || conversationId == null) {
+      return;
+    }
+
+    final optimistic = _Msg(text, true);
+    setState(() {
+      messages.add(optimistic);
+      controller.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToEnd());
+
+    try {
+      final sent = await conversationService.sendText(conversationId, text);
+      if (!mounted) return;
+      setState(() {
+        final index = messages.indexOf(optimistic);
+        if (index >= 0) {
+          messages[index] = _toServerMsg(sent);
+        } else {
+          messages.add(_toServerMsg(sent));
+        }
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        messages.remove(optimistic);
+        controller.text = text;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        messages.remove(optimistic);
+        controller.text = text;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak dapat mengirim pesan. Coba lagi.')),
+      );
+    }
   }
 
   // MEMBUAT BALASAN BERDASARKAN ISI PESAN
@@ -865,7 +1046,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         const Center(child: _TodayChip()),
                         const SizedBox(height: 14),
 
-                        for (final m in messages) _Bubble(message: m),
+                        for (final m in messages)
+                          _Bubble(message: m, mediaHeaders: _mediaHeaders),
                       ],
                       if (_isReplying)
                         const Align(
@@ -967,12 +1149,20 @@ class _Msg {
   final String? storyImageAsset;
   final String? storyOwner;
 
+  // SERVER MESSAGE
+  final int? serverId;
+  final String? mediaUrl;
+  final int? storyId;
+
   const _Msg(
     this.text,
     this.mine, {
     this.sender,
     this.storyImageAsset,
     this.storyOwner,
+    this.serverId,
+    this.mediaUrl,
+    this.storyId,
   });
 }
 
@@ -996,8 +1186,9 @@ class _TodayChip extends StatelessWidget {
 // CHAT BUBBLE
 class _Bubble extends StatelessWidget {
   final _Msg message;
+  final Map<String, String>? mediaHeaders;
 
-  const _Bubble({required this.message});
+  const _Bubble({required this.message, this.mediaHeaders});
 
   @override
   Widget build(BuildContext context) {
@@ -1060,6 +1251,33 @@ class _Bubble extends StatelessWidget {
                   },
                 ),
               ),
+            ],
+
+            // SERVER IMAGE MESSAGE
+            if (message.mediaUrl != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  message.mediaUrl!,
+                  width: 185,
+                  height: 215,
+                  fit: BoxFit.cover,
+                  headers: mediaHeaders,
+                  errorBuilder: (_, __, ___) {
+                    return Container(
+                      width: 185,
+                      height: 150,
+                      color: const Color(0xFFDCEBFA),
+                      child: const Icon(
+                        Icons.image_not_supported_rounded,
+                        color: AppColors.navy,
+                        size: 35,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (message.text.isNotEmpty) const SizedBox(height: 8),
             ],
 
             // TEKS PESAN

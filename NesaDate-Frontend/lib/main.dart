@@ -12,15 +12,23 @@ import 'core/network/api_client.dart';
 import 'core/network/api_exception.dart';
 import 'core/storage/token_storage.dart';
 import 'models/app_notification.dart';
+import 'models/app_community.dart';
+import 'models/app_settings.dart';
+import 'models/app_story.dart';
 import 'models/app_user.dart';
+import 'models/chat_models.dart';
 import 'models/profile_data.dart';
 import 'models/public_profile.dart';
 import 'models/social_models.dart';
 import 'services/auth_service.dart';
+import 'services/community_service.dart';
+import 'services/conversation_service.dart';
 import 'services/notification_service.dart';
 import 'services/profile_service.dart';
 import 'services/session_controller.dart';
+import 'services/settings_service.dart';
 import 'services/social_service.dart';
+import 'services/story_service.dart';
 
 // Semua part harus ditulis sebelum deklarasi variabel atau class.
 part 'app_avatar.dart';
@@ -77,6 +85,10 @@ final AuthService authService = AuthService(apiClient);
 final ProfileService profileService = ProfileService(apiClient);
 final SocialService socialService = SocialService(apiClient);
 final NotificationService notificationService = NotificationService(apiClient);
+final ConversationService conversationService = ConversationService(apiClient);
+final StoryService storyService = StoryService(apiClient);
+final SettingsService settingsService = SettingsService(apiClient);
+final CommunityService communityService = CommunityService(apiClient);
 final SessionController sessionController = _createSessionController();
 
 SessionController _createSessionController() {
